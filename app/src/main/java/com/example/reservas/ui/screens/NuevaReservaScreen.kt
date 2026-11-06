@@ -1,0 +1,140 @@
+// RESPONSABLE: Martín Valdés
+// Formulario de nueva reserva (formulario validado + retroalimentación visual).
+package com.example.reservas.ui.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.reservas.ui.components.BarraSuperior
+import com.example.reservas.ui.components.CampoTexto
+import com.example.reservas.viewmodel.AuthViewModel
+import com.example.reservas.viewmodel.RecintoViewModel
+import com.example.reservas.viewmodel.ReservaViewModel
+
+@Composable
+fun NuevaReservaScreen(
+    authVm: AuthViewModel,
+    recintoId: Int,
+    onVolver: () -> Unit,
+    reservaVm: ReservaViewModel = viewModel(),
+    recintoVm: RecintoViewModel = viewModel()
+) {
+    val estado by reservaVm.estado.collectAsState()
+    val recintos by recintoVm.recintos.collectAsState()
+    val usuario by authVm.usuarioActual.collectAsState()
+    val contexto = LocalContext.current
+
+    val recinto = recintos.find { it.id == recintoId }
+
+    // Al entrar, el formulario parte vacío
+    LaunchedEffect(Unit) { reservaVm.limpiar() }
+
+    // Cuando se guarda correctamente, avisamos y volvemos
+    LaunchedEffect(estado.guardada) {
+        if (estado.guardada) {
+            Toast.makeText(contexto, "Reserva enviada, queda pendiente de aprobación", Toast.LENGTH_LONG).show()
+            reservaVm.limpiar()
+            onVolver()
+        }
+    }
+
+    Scaffold(
+        topBar = { BarraSuperior(titulo = "Nueva reserva", alVolver = onVolver) }
+    ) { padding ->
+        if (recinto == null) {
+            Text("Cargando...", modifier = Modifier.padding(padding).padding(24.dp))
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(recinto.nombre, style = MaterialTheme.typography.titleLarge)
+            Text("Capacidad máxima: ${recinto.capacidad} personas")
+            Spacer(Modifier.height(16.dp))
+
+            CampoTexto(
+                valor = estado.fecha,
+                alCambiar = reservaVm::onFechaChange,
+                etiqueta = "Fecha (dd/mm/aaaa)",
+                error = estado.errorFecha,
+                modifier = Modifier.fillMaxWidth()
+            )
+            CampoTexto(
+                valor = estado.personas,
+                alCambiar = reservaVm::onPersonasChange,
+                etiqueta = "Cantidad de personas",
+                error = estado.errorPersonas,
+                modifier = Modifier.fillMaxWidth(),
+                teclado = KeyboardType.Number
+            )
+            CampoTexto(
+                valor = estado.motivo,
+                alCambiar = reservaVm::onMotivoChange,
+                etiqueta = "Motivo de la reserva",
+                error = estado.errorMotivo,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("Bloque horario", style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                reservaVm.bloques.forEach { bloque ->
+                    FilterChip(
+                        selected = estado.bloque == bloque,
+                        onClick = { reservaVm.onBloqueChange(bloque) },
+                        label = { Text(bloque) }
+                    )
+                }
+            }
+            if (estado.errorBloque != null) {
+                Text(estado.errorBloque!!, color = MaterialTheme.colorScheme.error)
+            }
+
+            if (estado.errorGeneral != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(estado.errorGeneral!!, color = MaterialTheme.colorScheme.error)
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    val u = usuario
+                    if (u != null) reservaVm.guardar(u.id, recinto)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Enviar solicitud")
+            }
+        }
+    }
+}
