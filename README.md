@@ -8,7 +8,7 @@ Proyecto de la asignatura **DSY1105 Desarrollo de Aplicaciones Móviles** (Evalu
 - Martín Valdés
 - Bastián Henríquez
 
-Equipo N.°: _(completar)_
+Equipo N.°: _(GGJP)_
 
 ## Problemática
 La Escuela Militar tiene muchos recintos deportivos usados por alumnos, ramas, exalumnos y organizaciones externas.
