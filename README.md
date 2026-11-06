@@ -41,7 +41,7 @@ Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, StateFlow, Coil.
 ## Cómo ejecutar
 1. Instalar Android Studio.
 2. Clonar el repositorio: `git clone <URL del repositorio>`
-3. Abrir la carpeta en Android Studio y esperar el Gradle Sync.
+3. Abrir el archivo build.gradle.kts que esta fuera de la carpeta app
 4. Crear un emulador o conectar un teléfono Android.
 5. Presionar **Run**.
 
