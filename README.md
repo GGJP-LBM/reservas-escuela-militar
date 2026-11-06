@@ -37,6 +37,7 @@ Patrón **MVVM**:
 
 ## Tecnologías
 Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, StateFlow, Coil.
+Trello: https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105
 
 ## Cómo ejecutar
 1. Instalar Android Studio.
