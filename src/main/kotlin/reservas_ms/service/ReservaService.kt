@@ -6,9 +6,17 @@ import org.springframework.web.server.ResponseStatusException
 import reservas_ms.model.EstadoReserva
 import reservas_ms.model.Reserva
 import reservas_ms.repository.ReservaRepository
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 
 @Service
 class ReservaService(private val repository: ReservaRepository) {
+
+    private val bloquesValidos = listOf(
+        "08:00 - 10:00", "10:00 - 12:00", "12:00 - 14:00",
+        "14:00 - 16:00", "16:00 - 18:00"
+    )
 
     fun listar(): List<Reserva> = repository.findAll()
 
@@ -21,8 +29,8 @@ class ReservaService(private val repository: ReservaRepository) {
         repository.findByUsuarioId(usuarioId)
 
     fun crear(reserva: Reserva): Reserva {
-        validarHorario(reserva)
         reserva.id = 0
+        validarHorario(reserva)
         reserva.estado = EstadoReserva.PENDIENTE
         return repository.save(reserva)
     }
@@ -32,9 +40,11 @@ class ReservaService(private val repository: ReservaRepository) {
         datos.id = id
         validarHorario(datos)
         existente.recintoId = datos.recintoId
+        existente.recintoNombre = datos.recintoNombre
         existente.fecha = datos.fecha
-        existente.horaInicio = datos.horaInicio
-        existente.horaFin = datos.horaFin
+        existente.bloque = datos.bloque
+        existente.motivo = datos.motivo
+        existente.personas = datos.personas
         return repository.save(existente)
     }
 
@@ -60,22 +70,25 @@ class ReservaService(private val repository: ReservaRepository) {
     }
 
     private fun validarHorario(r: Reserva) {
-        if (!r.horaInicio.isBefore(r.horaFin)) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "La hora de inicio debe ser anterior a la de fin"
-            )
+        if (r.bloque !in bloquesValidos) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Bloque horario no válido")
         }
-        val hayTraslape = repository
-            .findByRecintoIdAndFecha(r.recintoId, r.fecha)
-            .any { otra ->
-                otra.id != r.id &&
-                        otra.estado == EstadoReserva.APROBADA &&
-                        r.horaInicio.isBefore(otra.horaFin) &&
-                        r.horaFin.isAfter(otra.horaInicio)
-            }
-        if (hayTraslape) {
+        val formato = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT)
+        val fecha = try {
+            LocalDate.parse(r.fecha, formato)
+        } catch (e: Exception) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Fecha inválida, usa dd/MM/yyyy")
+        }
+        if (fecha.isBefore(LocalDate.now())) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha no puede ser pasada")
+        }
+        val hayChoque = repository
+            .findByRecintoIdAndFechaAndBloque(r.recintoId, r.fecha, r.bloque)
+            .any { it.id != r.id && it.estado == EstadoReserva.APROBADA }
+        if (hayChoque) {
             throw ResponseStatusException(
-                HttpStatus.CONFLICT, "El recinto ya está reservado en ese horario"
+                HttpStatus.CONFLICT, "Ese recinto ya está reservado en esa fecha y bloque"
             )
         }
     }
