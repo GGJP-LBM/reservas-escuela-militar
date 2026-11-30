@@ -1,12 +1,8 @@
 package reservas_ms.model
 
 import jakarta.persistence.*
-import java.time.LocalDate
-import java.time.LocalTime
 
-enum class EstadoReserva {
-    PENDIENTE, APROBADA, RECHAZADA
-}
+enum class EstadoReserva { PENDIENTE, APROBADA, RECHAZADA }
 
 @Entity
 @Table(name = "reservas")
@@ -22,13 +18,19 @@ class Reserva(
     var recintoId: Long = 0,
 
     @Column(nullable = false)
-    var fecha: LocalDate = LocalDate.now(),
+    var recintoNombre: String = "",
 
     @Column(nullable = false)
-    var horaInicio: LocalTime = LocalTime.of(8, 0),
+    var fecha: String = "",
 
     @Column(nullable = false)
-    var horaFin: LocalTime = LocalTime.of(9, 0),
+    var bloque: String = "",
+
+    @Column(nullable = false)
+    var motivo: String = "",
+
+    @Column(nullable = false)
+    var personas: Int = 0,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
