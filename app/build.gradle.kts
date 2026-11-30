@@ -60,4 +60,11 @@ dependencies {
 
     // Cargar imágenes (foto de perfil)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Retrofit: hacer peticiones HTTP a la API externa y a los microservicios
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    // Convierte el JSON que llega en objetos Kotlin (y al revés)
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    // Muestra en Logcat cada petición y respuesta (muy útil para depurar)
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 }

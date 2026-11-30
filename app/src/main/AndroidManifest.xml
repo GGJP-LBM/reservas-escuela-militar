@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Permiso de internet: sin esto Android bloquea toda petición de red -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Recurso nativo 1: cámara (el permiso se pide en tiempo de ejecución en PerfilScreen) -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
@@ -12,6 +15,7 @@
         android:allowBackup="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Reservas">
         <activity
             android:name=".MainActivity"
