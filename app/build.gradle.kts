@@ -67,4 +67,12 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     // Muestra en Logcat cada petición y respuesta (muy útil para depurar)
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // Pruebas unitarias
+    // JUnit: ejecuta los tests (@Test) y las comprobaciones (assertEquals, assertTrue)
+    testImplementation("junit:junit:4.13.2")
+    // MockK: crea objetos falsos (mocks) para no usar internet ni la base real
+    testImplementation("io.mockk:mockk:1.13.13")
+    // Coroutines test: permite probar funciones suspend y viewModelScope
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
