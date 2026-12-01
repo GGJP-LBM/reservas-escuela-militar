@@ -87,4 +87,4 @@ Cobertura de `ReservaService`: 100% de líneas y métodos, 92% de ramas.
 ![Cobertura](docs/cobertura.png)
 
 ## Flujo de trabajo
-Ramas por funcionalidad y Pull Requests hacia `main`. Planificación en Trello: TODO enlace.
+Ramas por funcionalidad y Pull Requests hacia `main`. Planificación en Trello: https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105
