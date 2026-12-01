@@ -1,0 +1,95 @@
+package reservas_ms.service
+
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.web.server.ResponseStatusException
+import reservas_ms.model.EstadoReserva
+import reservas_ms.model.Reserva
+import reservas_ms.repository.ReservaRepository
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+
+@Service
+class ReservaService(private val repository: ReservaRepository) {
+
+    private val bloquesValidos = listOf(
+        "08:00 - 10:00", "10:00 - 12:00", "12:00 - 14:00",
+        "14:00 - 16:00", "16:00 - 18:00"
+    )
+
+    fun listar(): List<Reserva> = repository.findAll()
+
+    fun obtener(id: Long): Reserva =
+        repository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva $id no encontrada")
+        }
+
+    fun listarPorUsuario(usuarioId: Long): List<Reserva> =
+        repository.findByUsuarioId(usuarioId)
+
+    fun crear(reserva: Reserva): Reserva {
+        reserva.id = 0
+        validarHorario(reserva)
+        reserva.estado = EstadoReserva.PENDIENTE
+        return repository.save(reserva)
+    }
+
+    fun modificar(id: Long, datos: Reserva): Reserva {
+        val existente = obtener(id)
+        datos.id = id
+        validarHorario(datos)
+        existente.recintoId = datos.recintoId
+        existente.recintoNombre = datos.recintoNombre
+        existente.fecha = datos.fecha
+        existente.bloque = datos.bloque
+        existente.motivo = datos.motivo
+        existente.personas = datos.personas
+        return repository.save(existente)
+    }
+
+    fun eliminar(id: Long) {
+        obtener(id)
+        repository.deleteById(id)
+    }
+
+    fun aprobar(id: Long): Reserva = cambiarEstado(id, EstadoReserva.APROBADA)
+
+    fun rechazar(id: Long): Reserva = cambiarEstado(id, EstadoReserva.RECHAZADA)
+
+    private fun cambiarEstado(id: Long, nuevo: EstadoReserva): Reserva {
+        val reserva = obtener(id)
+        if (reserva.estado != EstadoReserva.PENDIENTE) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT, "Solo se pueden resolver reservas pendientes"
+            )
+        }
+        if (nuevo == EstadoReserva.APROBADA) validarHorario(reserva)
+        reserva.estado = nuevo
+        return repository.save(reserva)
+    }
+
+    private fun validarHorario(r: Reserva) {
+        if (r.bloque !in bloquesValidos) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Bloque horario no válido")
+        }
+        val formato = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT)
+        val fecha = try {
+            LocalDate.parse(r.fecha, formato)
+        } catch (e: Exception) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Fecha inválida, usa dd/MM/yyyy")
+        }
+        if (fecha.isBefore(LocalDate.now())) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha no puede ser pasada")
+        }
+        val hayChoque = repository
+            .findByRecintoIdAndFechaAndBloque(r.recintoId, r.fecha, r.bloque)
+            .any { it.id != r.id && it.estado == EstadoReserva.APROBADA }
+        if (hayChoque) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT, "Ese recinto ya está reservado en esa fecha y bloque"
+            )
+        }
+    }
+}

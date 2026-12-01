@@ -57,3 +57,11 @@ Trello: https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105
 | Luis Romero | Base de datos Room, Repository, creación de usuario y login |
 | Martín Valdés | Reservas, validaciones, choque de horarios y panel de administrador |
 | Bastián Henríquez | Navegación, pantallas de recintos, cámara, calendario y animaciones |
+
+
+
+## Microservicio (backend)
+Código en la carpeta backend/ (Spring Boot, Kotlin, H2).
+Levantar: cd backend && ./gradlew bootRun (puerto 8080).
+Base URL desde el emulador: http://10.0.2.2:8080/
+Detalle de endpoints en backend/README.md.
