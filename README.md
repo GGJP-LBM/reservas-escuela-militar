@@ -4,7 +4,8 @@ Microservicio de reservas de recintos, desarrollado en Spring Boot (Kotlin). Es 
 
 ## Integrantes
 - Martín Valdés (@MaValdesN): lógica de reservas (CRUD, validaciones, aprobación y rechazo, pruebas unitarias)
-- TODO: Bastián (apellido) y demás integrantes
+- Bastián Henriquez
+- Luis Romero
 
 ## Tecnologías
 Kotlin, Spring Boot 4.2, Spring Data JPA, H2, JUnit 5, MockK, Gradle (Kotlin DSL), JDK 17.
