@@ -1,4 +1,3 @@
-// RESPONSABLE: Bastián Henríquez
 // Pantalla principal: lista de recintos deportivos. Desde aquí se navega a las demás pantallas.
 package com.example.reservas.ui.screens
 
@@ -20,7 +19,9 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +39,7 @@ import com.example.reservas.model.Recinto
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.viewmodel.AuthViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
+import com.example.reservas.viewmodel.RecintosUiState
 
 @Composable
 fun RecintosScreen(
@@ -49,6 +52,7 @@ fun RecintosScreen(
     recintoVm: RecintoViewModel = viewModel()
 ) {
     val recintos by recintoVm.recintos.collectAsState()
+    val estado by recintoVm.estado.collectAsState()
     val usuario by authVm.usuarioActual.collectAsState()
 
     Scaffold(
@@ -81,12 +85,35 @@ fun RecintosScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
             )
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(recintos, key = { it.id }) { recinto ->
-                    TarjetaRecinto(recinto = recinto, alClick = { onDetalle(recinto.id) })
+            // Se dibuja distinto según el estado de la consulta al microservicio
+            when (val e = estado) {
+                RecintosUiState.Cargando -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator()
+                }
+
+                is RecintosUiState.Error -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(e.mensaje, color = MaterialTheme.colorScheme.error)
+                    Button(
+                        onClick = { recintoVm.reintentar() },
+                        modifier = Modifier.padding(top = 12.dp)
+                    ) {
+                        Text("Reintentar")
+                    }
+                }
+
+                RecintosUiState.Listo -> LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(recintos, key = { it.id }) { recinto ->
+                        TarjetaRecinto(recinto = recinto, alClick = { onDetalle(recinto.id) })
+                    }
                 }
             }
         }
