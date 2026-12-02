@@ -30,6 +30,9 @@ class RecintoService(private val repository: RecintoRepository) {
     fun modificar(id: Long, datos: Recinto): Recinto {
         val existente = obtener(id)
         validar(datos)
+        if (repository.existsByNombreIgnoreCaseAndIdNot(datos.nombre.trim(), id)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un recinto con ese nombre")
+        }
         existente.nombre = datos.nombre.trim()
         existente.tipo = datos.tipo.trim()
         existente.capacidad = datos.capacidad

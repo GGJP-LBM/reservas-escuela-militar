@@ -30,6 +30,7 @@ class RecintoServiceTest {
     @Test
     fun `obtener devuelve el recinto existente`() {
         every { repository.findById(1L) } returns Optional.of(recinto(1))
+        every { repository.existsByNombreIgnoreCaseAndIdNot(any(), any()) } returns false
         assertEquals(1L, service.obtener(1).id)
     }
 
@@ -72,6 +73,7 @@ class RecintoServiceTest {
     @Test
     fun `modificar actualiza los campos`() {
         every { repository.findById(1L) } returns Optional.of(recinto(1))
+        every { repository.existsByNombreIgnoreCaseAndIdNot(any(), any()) } returns false
         every { repository.save(any()) } answers { firstArg() }
         val r = service.modificar(1, recinto(nombre = "Nuevo", tipo = "Otro", capacidad = 99))
         assertEquals("Nuevo", r.nombre)
@@ -87,12 +89,14 @@ class RecintoServiceTest {
     @Test
     fun `modificar con capacidad invalida responde 400`() {
         every { repository.findById(1L) } returns Optional.of(recinto(1))
+        every { repository.existsByNombreIgnoreCaseAndIdNot(any(), any()) } returns false
         assertEquals(400, status(assertThrows { service.modificar(1, recinto(capacidad = -5)) }))
     }
 
     @Test
     fun `eliminar borra el recinto existente`() {
         every { repository.findById(1L) } returns Optional.of(recinto(1))
+        every { repository.existsByNombreIgnoreCaseAndIdNot(any(), any()) } returns false
         every { repository.deleteById(1L) } returns Unit
         service.eliminar(1)
         verify { repository.deleteById(1L) }
