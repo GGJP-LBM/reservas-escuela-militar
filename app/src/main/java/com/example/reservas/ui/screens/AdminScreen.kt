@@ -12,10 +12,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,9 +33,20 @@ fun AdminScreen(
     reservaVm: ReservaViewModel = viewModel()
 ) {
     val reservas by reservaVm.todas.collectAsState()
+    val error by reservaVm.error.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Muestra el error del servidor (por ejemplo el 409) y luego lo limpia
+    LaunchedEffect(error) {
+        error?.let {
+            snackbarHostState.showSnackbar(it)
+            reservaVm.limpiarError()
+        }
+    }
 
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Panel de administrador", alVolver = onVolver) }
+        topBar = { BarraSuperior(titulo = "Panel de administrador", alVolver = onVolver) },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         if (reservas.isEmpty()) {
             Text("No hay solicitudes", modifier = Modifier.padding(padding).padding(24.dp))
