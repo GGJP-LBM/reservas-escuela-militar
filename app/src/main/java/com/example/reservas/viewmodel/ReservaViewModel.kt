@@ -57,7 +57,7 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
     private val _todas = MutableStateFlow<List<Reserva>>(emptyList())
     val todas: StateFlow<List<Reserva>> = _todas.asStateFlow()
 
-    // Último error de red/servidor (null si todo bien)
+    // Último error de red/servidor (null si no hay error pendiente de mostrar)
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -69,7 +69,6 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
             remoto.listar()
                 .onSuccess { lista ->
                     _todas.value = lista.map { dto -> dto.aReserva() }.sortedByDescending { r -> r.id }
-                    _error.value = null
                 }
                 .onFailure { e -> _error.value = e.message }
         }
@@ -78,6 +77,11 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
     // "Mis reservas": filtra las del usuario
     fun reservasDe(usuarioId: Int): Flow<List<Reserva>> =
         _todas.map { lista -> lista.filter { r -> r.usuarioId == usuarioId } }
+
+    // La pantalla llama a esta función después de mostrar el error
+    fun limpiarError() {
+        _error.value = null
+    }
 
     // ---------- Cambios del formulario ----------
     fun onFechaChange(valor: String) = _estado.update { it.copy(fecha = valor, errorFecha = null, errorGeneral = null) }
