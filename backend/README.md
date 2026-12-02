@@ -67,7 +67,7 @@ git clone https://github.com/MaValdesN/reservas-ms.git
 cd reservas-ms
 ./gradlew bootRun
 ```
-El servicio queda en el puerto 8080. Usa H2 en memoria: no hay que crear nada, pero los datos se borran al reiniciar.
+El servicio queda en el puerto 8080. Usa H2 en archivo (`backend/data/reservas.mv.db`, se crea solo): los datos se conservan al reiniciar. Cada PC tiene su propia base. Para empezar de cero, borra la carpeta `backend/data/`.
 
 Ejemplo:
 ```bash
