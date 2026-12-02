@@ -1,20 +1,21 @@
 // RESPONSABLE: Martín Valdés
-// ViewModel de reservas: formulario de nueva reserva, validaciones, choque de horarios,
-// listado de reservas y aprobación/rechazo del administrador.
+// ViewModel de reservas: formulario de nueva reserva, validaciones, listado de reservas
+// y aprobación/rechazo del administrador. Las reservas se guardan en el microservicio.
 package com.example.reservas.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.reservas.ReservasApp
+import com.example.reservas.data.ReservaRemoteRepository
+import com.example.reservas.data.aReserva
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.Reserva
+import com.example.reservas.network.ReservaDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,7 +38,8 @@ data class NuevaReservaState(
 
 class ReservaViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val repo = (app as ReservasApp).repository
+    // Las reservas ahora viven en el microservicio, ya no en Room
+    private val remoto = ReservaRemoteRepository()
 
     // Bloques horarios disponibles para reservar
     val bloques = listOf(
@@ -51,12 +53,31 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
     private val _estado = MutableStateFlow(NuevaReservaState())
     val estado: StateFlow<NuevaReservaState> = _estado.asStateFlow()
 
-    // Todas las reservas (para el administrador)
-    val todas: StateFlow<List<Reserva>> = repo.todasLasReservas()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Todas las reservas que devuelve el servidor
+    private val _todas = MutableStateFlow<List<Reserva>>(emptyList())
+    val todas: StateFlow<List<Reserva>> = _todas.asStateFlow()
 
-    // Reservas de un usuario (para "Mis reservas")
-    fun reservasDe(usuarioId: Int): Flow<List<Reserva>> = repo.reservasDe(usuarioId)
+    // Último error de red/servidor (null si todo bien)
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    init { refrescar() }
+
+    // GET /api/reservas
+    fun refrescar() {
+        viewModelScope.launch {
+            remoto.listar()
+                .onSuccess { lista ->
+                    _todas.value = lista.map { dto -> dto.aReserva() }.sortedByDescending { r -> r.id }
+                    _error.value = null
+                }
+                .onFailure { e -> _error.value = e.message }
+        }
+    }
+
+    // "Mis reservas": filtra las del usuario
+    fun reservasDe(usuarioId: Int): Flow<List<Reserva>> =
+        _todas.map { lista -> lista.filter { r -> r.usuarioId == usuarioId } }
 
     // ---------- Cambios del formulario ----------
     fun onFechaChange(valor: String) = _estado.update { it.copy(fecha = valor, errorFecha = null, errorGeneral = null) }
@@ -68,7 +89,7 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
         _estado.value = NuevaReservaState()
     }
 
-    // ---------- Guardar la reserva ----------
+    // ---------- Guardar la reserva (POST /api/reservas) ----------
     fun guardar(usuarioId: Int, recinto: Recinto) {
         val actual = _estado.value
         val errorFecha = validarFecha(actual.fecha)
@@ -89,29 +110,41 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         viewModelScope.launch {
-            // Regla de negocio principal: no se puede reservar un bloque que ya está ocupado
-            if (repo.hayChoque(recinto.id, actual.fecha, actual.bloque)) {
-                _estado.update { it.copy(errorGeneral = "Ese recinto ya está reservado en esa fecha y bloque") }
-                return@launch
-            }
-            repo.guardarReserva(
-                Reserva(
-                    usuarioId = usuarioId,
-                    recintoId = recinto.id,
-                    recintoNombre = recinto.nombre,
-                    fecha = actual.fecha,
-                    bloque = actual.bloque,
-                    motivo = actual.motivo.trim(),
-                    personas = actual.personas.toInt()
-                )
+            val dto = ReservaDto(
+                usuarioId = usuarioId.toLong(),
+                recintoId = recinto.id.toLong(),
+                recintoNombre = recinto.nombre,
+                fecha = actual.fecha,
+                bloque = actual.bloque,
+                motivo = actual.motivo.trim(),
+                personas = actual.personas.toInt()
             )
-            _estado.update { it.copy(guardada = true) }
+            // El choque de horarios lo valida el microservicio (responde 409)
+            remoto.crear(dto)
+                .onSuccess {
+                    _estado.update { s -> s.copy(guardada = true) }
+                    refrescar()
+                }
+                .onFailure { e -> _estado.update { s -> s.copy(errorGeneral = e.message) } }
         }
     }
 
-    // ---------- Administrador ----------
+    // ---------- Administrador (PATCH aprobar / rechazar) ----------
     fun cambiarEstado(id: Int, nuevoEstado: String) {
-        viewModelScope.launch { repo.cambiarEstado(id, nuevoEstado) }
+        viewModelScope.launch {
+            val resultado = if (nuevoEstado == "APROBADA") remoto.aprobar(id.toLong())
+            else remoto.rechazar(id.toLong())
+            resultado.onFailure { e -> _error.value = e.message }
+            refrescar()
+        }
+    }
+
+    // ---------- Cancelar una reserva (DELETE /api/reservas/{id}) ----------
+    fun eliminar(id: Int) {
+        viewModelScope.launch {
+            remoto.eliminar(id.toLong()).onFailure { e -> _error.value = e.message }
+            refrescar()
+        }
     }
 
     // ---------- Funciones de validación ----------

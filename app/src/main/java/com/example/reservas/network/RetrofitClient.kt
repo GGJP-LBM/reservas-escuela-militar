@@ -9,6 +9,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
+    const val BASE_URL_MS = "http://10.0.2.2:8080/"
 
     // Muestra en Logcat cada petición y respuesta (útil para depurar)
     private val logging = HttpLoggingInterceptor().apply {

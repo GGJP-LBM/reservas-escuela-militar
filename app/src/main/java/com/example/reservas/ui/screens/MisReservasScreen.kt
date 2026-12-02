@@ -56,6 +56,11 @@ fun MisReservasScreen(
                                 Text("Agregar al calendario")
                             }
                         }
+                        if (reserva.estado == "PENDIENTE") {
+                            OutlinedButton(onClick = { reservaVm.eliminar(reserva.id) }) {
+                                Text("Cancelar solicitud")
+                            }
+                        }
                     }
                 }
             }
