@@ -4,11 +4,14 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.web.server.ResponseStatusException
 import reservas_ms.model.EstadoReserva
+import reservas_ms.model.Recinto
 import reservas_ms.model.Reserva
+import reservas_ms.repository.RecintoRepository
 import reservas_ms.repository.ReservaRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -17,11 +20,18 @@ import java.util.Optional
 class ReservaServiceTest {
 
     private val repository = mockk<ReservaRepository>()
-    private val service = ReservaService(repository)
+    private val recintoRepository = mockk<RecintoRepository>()
+    private val service = ReservaService(repository, recintoRepository)
 
     private val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     private val fechaFutura = LocalDate.now().plusDays(10).format(fmt)
     private val fechaPasada = LocalDate.now().minusDays(1).format(fmt)
+
+    @BeforeEach
+    fun recintoPorDefecto() {
+        every { recintoRepository.findById(1L) } returns
+            Optional.of(Recinto(id = 1, nombre = "Gimnasio", tipo = "Multideporte", capacidad = 50))
+    }
 
     private fun reserva(
         id: Long = 0,
@@ -92,6 +102,32 @@ class ReservaServiceTest {
         assertEquals(EstadoReserva.PENDIENTE, r.estado)
     }
 
+    // ---------- validacion de recinto ----------
+    @Test
+    fun `crear con recinto inexistente responde 404`() {
+        every { recintoRepository.findById(99L) } returns Optional.empty()
+        val e = assertThrows<ResponseStatusException> {
+            service.crear(reserva().apply { recintoId = 99 })
+        }
+        assertEquals(404, status(e))
+    }
+
+    @Test
+    fun `crear con mas personas que la capacidad responde 400`() {
+        val e = assertThrows<ResponseStatusException> {
+            service.crear(reserva().apply { personas = 51 })
+        }
+        assertEquals(400, status(e))
+    }
+
+    @Test
+    fun `crear con cero personas responde 400`() {
+        val e = assertThrows<ResponseStatusException> {
+            service.crear(reserva().apply { personas = 0 })
+        }
+        assertEquals(400, status(e))
+    }
+
     // ---------- consultar ----------
     @Test
     fun `listar devuelve todas las reservas`() {
@@ -143,6 +179,25 @@ class ReservaServiceTest {
         every { repository.findById(99L) } returns Optional.empty()
         val e = assertThrows<ResponseStatusException> { service.modificar(99, reserva()) }
         assertEquals(404, status(e))
+    }
+
+    @Test
+    fun `modificar con recinto inexistente responde 404`() {
+        every { repository.findById(1L) } returns Optional.of(reserva(id = 1))
+        every { recintoRepository.findById(99L) } returns Optional.empty()
+        val e = assertThrows<ResponseStatusException> {
+            service.modificar(1, reserva().apply { recintoId = 99 })
+        }
+        assertEquals(404, status(e))
+    }
+
+    @Test
+    fun `modificar con mas personas que la capacidad responde 400`() {
+        every { repository.findById(1L) } returns Optional.of(reserva(id = 1))
+        val e = assertThrows<ResponseStatusException> {
+            service.modificar(1, reserva().apply { personas = 80 })
+        }
+        assertEquals(400, status(e))
     }
 
     // ---------- eliminar ----------
