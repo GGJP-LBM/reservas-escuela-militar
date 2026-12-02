@@ -5,13 +5,17 @@ import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import reservas_ms.model.EstadoReserva
 import reservas_ms.model.Reserva
+import reservas_ms.repository.RecintoRepository
 import reservas_ms.repository.ReservaRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
 @Service
-class ReservaService(private val repository: ReservaRepository) {
+class ReservaService(
+    private val repository: ReservaRepository,
+    private val recintoRepository: RecintoRepository
+) {
 
     private val bloquesValidos = listOf(
         "08:00 - 10:00", "10:00 - 12:00", "12:00 - 14:00",
@@ -30,6 +34,7 @@ class ReservaService(private val repository: ReservaRepository) {
 
     fun crear(reserva: Reserva): Reserva {
         reserva.id = 0
+        validarRecinto(reserva)
         validarHorario(reserva)
         reserva.estado = EstadoReserva.PENDIENTE
         return repository.save(reserva)
@@ -38,6 +43,7 @@ class ReservaService(private val repository: ReservaRepository) {
     fun modificar(id: Long, datos: Reserva): Reserva {
         val existente = obtener(id)
         datos.id = id
+        validarRecinto(datos)
         validarHorario(datos)
         existente.recintoId = datos.recintoId
         existente.recintoNombre = datos.recintoNombre
@@ -67,6 +73,20 @@ class ReservaService(private val repository: ReservaRepository) {
         if (nuevo == EstadoReserva.APROBADA) validarHorario(reserva)
         reserva.estado = nuevo
         return repository.save(reserva)
+    }
+
+    private fun validarRecinto(r: Reserva) {
+        val recinto = recintoRepository.findById(r.recintoId).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Recinto ${r.recintoId} no encontrado")
+        }
+        if (r.personas <= 0) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Las personas deben ser mayor a 0")
+        }
+        if (r.personas > recinto.capacidad) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Máximo ${recinto.capacidad} personas en este recinto"
+            )
+        }
     }
 
     private fun validarHorario(r: Reserva) {
