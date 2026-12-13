@@ -2,12 +2,17 @@
 // Detalle de un recinto, con el clima actual (API externa Open-Meteo) y botón para reservar.
 package com.example.reservas.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,10 +24,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.reservas.R
 import com.example.reservas.ui.components.BarraSuperior
+import com.example.reservas.ui.components.CargandoOError
+import com.example.reservas.ui.components.ImagenRecinto
 import com.example.reservas.viewmodel.ClimaUiState
 import com.example.reservas.viewmodel.ClimaViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
@@ -40,6 +52,7 @@ fun DetalleRecintoScreen(
     climaVm: ClimaViewModel = viewModel()
 ) {
     val recintos by recintoVm.recintos.collectAsState()
+    val estadoRecintos by recintoVm.estado.collectAsState()
     val recinto = recintos.find { it.id == recintoId }
     val clima by climaVm.estado.collectAsState()
 
@@ -51,8 +64,13 @@ fun DetalleRecintoScreen(
     Scaffold(
         topBar = { BarraSuperior(titulo = "Detalle del recinto", alVolver = onVolver) }
     ) { padding ->
+        // Mientras no hay recinto: cargando, error con Reintentar, o "ya no existe"
         if (recinto == null) {
-            Text("Cargando...", modifier = Modifier.padding(padding).padding(24.dp))
+            CargandoOError(
+                estado = estadoRecintos,
+                onReintentar = recintoVm::reintentar,
+                modifier = Modifier.padding(padding)
+            )
             return@Scaffold
         }
 
@@ -61,7 +79,22 @@ fun DetalleRecintoScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(24.dp)
+                .verticalScroll(rememberScrollState())
         ) {
+            // Imagen de cabecera (ilustración propia) con el ícono del deporte encima
+            Box(contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(id = R.drawable.ilustracion_cancha),
+                    contentDescription = "Ilustración de una cancha",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                )
+                ImagenRecinto(tipo = recinto.tipo, tamano = 64.dp)
+            }
+            Spacer(Modifier.height(16.dp))
             Text(recinto.nombre, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
             Text("Tipo: ${recinto.tipo}", style = MaterialTheme.typography.bodyLarge)
