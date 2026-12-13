@@ -1,6 +1,7 @@
 // RESPONSABLE: Martín Valdés
-// ViewModel de reservas: formulario de nueva reserva, validaciones, listado de reservas
+// ViewModel de reservas: formulario de nueva reserva (y edición de una pendiente), listado de reservas
 // y aprobación/rechazo del administrador. Las reservas se guardan en el microservicio.
+// Las validaciones están en ValidacionesReserva (lógica separada de la UI).
 package com.example.reservas.viewmodel
 
 import android.app.Application
@@ -10,6 +11,8 @@ import com.example.reservas.data.ReservaRemoteRepository
 import com.example.reservas.data.aReserva
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.Reserva
+import com.example.reservas.model.Usuario
+import com.example.reservas.model.rolActual
 import com.example.reservas.network.ReservaDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,12 +21,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
-// Estado del formulario "Nueva reserva"
+// Estado del formulario "Nueva reserva" / "Editar reserva"
 data class NuevaReservaState(
+    val editandoId: Int? = null,          // null = reserva nueva; con valor = se está editando esa reserva
+    val cargandoEdicion: Boolean = false,  // true mientras se trae la reserva del servidor
     val fecha: String = "",
     val bloque: String = "",
     val motivo: String = "",
@@ -38,7 +40,7 @@ data class NuevaReservaState(
 
 class ReservaViewModel(app: Application) : AndroidViewModel(app) {
 
-    // Las reservas ahora viven en el microservicio, ya no en Room
+    // Las reservas viven en el microservicio, no en Room
     private val remoto = ReservaRemoteRepository()
 
     // Bloques horarios disponibles para reservar
@@ -93,13 +95,35 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
         _estado.value = NuevaReservaState()
     }
 
-    // ---------- Guardar la reserva (POST /api/reservas) ----------
-    fun guardar(usuarioId: Int, recinto: Recinto) {
+    // ---------- Editar una reserva pendiente (GET /api/reservas/{id}) ----------
+    fun cargarParaEditar(id: Int) {
+        if (_estado.value.editandoId == id) return   // ya está cargada (por ejemplo al girar el teléfono)
+        _estado.value = NuevaReservaState(editandoId = id, cargandoEdicion = true)
+        viewModelScope.launch {
+            remoto.obtener(id.toLong())
+                .onSuccess { dto ->
+                    _estado.update {
+                        it.copy(
+                            cargandoEdicion = false,
+                            fecha = dto.fecha,
+                            bloque = dto.bloque,
+                            motivo = dto.motivo,
+                            personas = dto.personas.toString()
+                        )
+                    }
+                }
+                .onFailure { e -> _estado.update { it.copy(cargandoEdicion = false, errorGeneral = e.message) } }
+        }
+    }
+
+    // ---------- Guardar (POST si es nueva, PUT si se está editando) ----------
+    fun guardar(usuario: Usuario, recinto: Recinto) {
         val actual = _estado.value
-        val errorFecha = validarFecha(actual.fecha)
-        val errorBloque = if (actual.bloque.isBlank()) "Elige un bloque horario" else null
-        val errorMotivo = validarMotivo(actual.motivo)
-        val errorPersonas = validarPersonas(actual.personas, recinto.capacidad)
+        val rol = usuario.rolActual()
+        val errorFecha = ValidacionesReserva.validarFecha(actual.fecha)
+        val errorBloque = ValidacionesReserva.validarBloque(actual.bloque)
+        val errorMotivo = ValidacionesReserva.validarMotivo(actual.motivo)
+        val errorPersonas = ValidacionesReserva.validarPersonas(actual.personas, recinto.capacidad, rol)
 
         if (errorFecha != null || errorBloque != null || errorMotivo != null || errorPersonas != null) {
             _estado.update {
@@ -113,18 +137,25 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        val dto = ReservaDto(
+            usuarioId = usuario.id.toLong(),
+            recintoId = recinto.id.toLong(),
+            recintoNombre = recinto.nombre,
+            fecha = actual.fecha,
+            bloque = actual.bloque,
+            motivo = actual.motivo.trim(),
+            personas = actual.personas.trim().toInt(),
+            usuarioNombre = usuario.nombre,
+            rolUsuario = rol.name
+        )
+        val editandoId = actual.editandoId
+
         viewModelScope.launch {
-            val dto = ReservaDto(
-                usuarioId = usuarioId.toLong(),
-                recintoId = recinto.id.toLong(),
-                recintoNombre = recinto.nombre,
-                fecha = actual.fecha,
-                bloque = actual.bloque,
-                motivo = actual.motivo.trim(),
-                personas = actual.personas.toInt()
-            )
-            // El choque de horarios lo valida el microservicio (responde 409)
-            remoto.crear(dto)
+            // El choque de horarios y el límite por rol también los valida el microservicio (409 / 400)
+            val resultado = if (editandoId == null) remoto.crear(dto)
+            else remoto.modificar(editandoId.toLong(), dto)
+
+            resultado
                 .onSuccess {
                     _estado.update { s -> s.copy(guardada = true) }
                     refrescar()
@@ -148,46 +179,6 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             remoto.eliminar(id.toLong()).onFailure { e -> _error.value = e.message }
             refrescar()
-        }
-    }
-
-    // ---------- Funciones de validación ----------
-    private fun validarFecha(fecha: String): String? {
-        if (fecha.isBlank()) return "La fecha es obligatoria"
-        if (!Regex("^\\d{2}/\\d{2}/\\d{4}$").matches(fecha)) return "Usa el formato dd/mm/aaaa"
-
-        val formato = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-        formato.isLenient = false   // no acepta fechas imposibles como 31/02/2026
-        val date = try {
-            formato.parse(fecha)
-        } catch (e: Exception) {
-            return "La fecha no existe"
-        }
-
-        // Fecha de hoy a las 00:00 para comparar
-        val hoy = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.time
-
-        return if (date == null || date.before(hoy)) "La fecha no puede ser pasada" else null
-    }
-
-    private fun validarMotivo(motivo: String): String? = when {
-        motivo.isBlank() -> "El motivo es obligatorio"
-        motivo.trim().length < 5 -> "Describe el motivo (mínimo 5 letras)"
-        else -> null
-    }
-
-    private fun validarPersonas(texto: String, capacidad: Int): String? {
-        if (texto.isBlank()) return "Indica la cantidad de personas"
-        val cantidad = texto.toIntOrNull() ?: return "Debe ser un número"
-        return when {
-            cantidad <= 0 -> "Debe ser mayor a 0"
-            cantidad > capacidad -> "Máximo $capacidad personas en este recinto"
-            else -> null
         }
     }
 }

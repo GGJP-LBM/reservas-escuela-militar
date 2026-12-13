@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import reservas_ms.model.EstadoReserva
 import reservas_ms.model.Reserva
+import reservas_ms.model.RolUsuario
 import reservas_ms.repository.RecintoRepository
 import reservas_ms.repository.ReservaRepository
 import java.time.LocalDate
@@ -42,7 +43,16 @@ class ReservaService(
 
     fun modificar(id: Long, datos: Reserva): Reserva {
         val existente = obtener(id)
+        // Una reserva ya aprobada o rechazada no se puede cambiar
+        if (existente.estado != EstadoReserva.PENDIENTE) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT, "Solo se pueden modificar reservas pendientes"
+            )
+        }
         datos.id = id
+        // Si la app no manda el solicitante, se mantiene el que tenía la reserva
+        datos.usuarioNombre = datos.usuarioNombre ?: existente.usuarioNombre
+        datos.rolUsuario = datos.rolUsuario ?: existente.rolUsuario
         validarRecinto(datos)
         validarHorario(datos)
         existente.recintoId = datos.recintoId
@@ -85,6 +95,22 @@ class ReservaService(
         if (r.personas > recinto.capacidad) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Máximo ${recinto.capacidad} personas en este recinto"
+            )
+        }
+        validarRol(r)
+    }
+
+    // Cada rol tiene un máximo de personas por reserva (alumno 20, externo 10).
+    // Si la solicitud no trae rol (reservas antiguas), no se aplica este límite.
+    private fun validarRol(r: Reserva) {
+        val texto = r.rolUsuario ?: return
+        val rol = RolUsuario.entries.firstOrNull { it.name == texto }
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol de usuario no válido")
+        val maximo = rol.maxPersonas ?: return
+        if (r.personas > maximo) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Como ${rol.etiqueta} puedes reservar para máximo $maximo personas"
             )
         }
     }

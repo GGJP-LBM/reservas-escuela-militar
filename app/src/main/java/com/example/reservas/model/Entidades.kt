@@ -38,5 +38,7 @@ data class Reserva(
     val bloque: String,     // por ejemplo "08:00 - 10:00"
     val motivo: String,
     val personas: Int,
-    val estado: String = "PENDIENTE"   // PENDIENTE, APROBADA o RECHAZADA
+    val estado: String = "PENDIENTE",  // PENDIENTE, APROBADA o RECHAZADA
+    val usuarioNombre: String = "",    // quién la pidió
+    val rolUsuario: String = ""        // rol de quien la pidió (nombre del enum Rol)
 )

@@ -18,7 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,7 +30,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,12 +56,18 @@ fun RecintosScreen(
     onMisReservas: () -> Unit,
     onPerfil: () -> Unit,
     onAdmin: () -> Unit,
+    onGestionRecintos: () -> Unit,
+    onAgenda: () -> Unit,
     onSalir: () -> Unit,
     recintoVm: RecintoViewModel = viewModel()
 ) {
     val recintos by recintoVm.recintos.collectAsState()
     val estado by recintoVm.estado.collectAsState()
     val usuario by authVm.usuarioActual.collectAsState()
+    val rol = usuario?.rolActual()
+
+    // Al volver a esta pantalla se actualiza la lista (por si el administrador cambió algún recinto)
+    LaunchedEffect(Unit) { recintoVm.refrescarEnSilencio() }
 
     Scaffold(
         topBar = {
@@ -66,12 +79,6 @@ fun RecintosScreen(
                     }
                     IconButton(onClick = onMisReservas) {
                         Icon(Icons.Default.DateRange, contentDescription = "Mis reservas")
-                    }
-                    // Solo los roles que pueden aprobar solicitudes (administrador) ven el panel
-                    if (usuario?.rolActual()?.puedeResolverSolicitudes == true) {
-                        IconButton(onClick = onAdmin) {
-                            Icon(Icons.Default.Settings, contentDescription = "Administrador")
-                        }
                     }
                     IconButton(onClick = onSalir) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
@@ -86,6 +93,34 @@ fun RecintosScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
             )
+            // Accesos que dependen del rol: cada rol ve solo lo que puede hacer
+            if (rol != null && (rol.puedeResolverSolicitudes || rol.puedeVerAgenda || rol.puedeGestionarRecintos)) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (rol.puedeResolverSolicitudes) {
+                        AssistChip(
+                            onClick = onAdmin,
+                            label = { Text("Solicitudes") },
+                            leadingIcon = { Icon(Icons.Default.Settings, null, Modifier.size(AssistChipDefaults.IconSize)) }
+                        )
+                    } else if (rol.puedeVerAgenda) {
+                        AssistChip(
+                            onClick = onAgenda,
+                            label = { Text("Agenda") },
+                            leadingIcon = { Icon(Icons.Default.Event, null, Modifier.size(AssistChipDefaults.IconSize)) }
+                        )
+                    }
+                    if (rol.puedeGestionarRecintos) {
+                        AssistChip(
+                            onClick = onGestionRecintos,
+                            label = { Text("Gestionar recintos") },
+                            leadingIcon = { Icon(Icons.Default.Place, null, Modifier.size(AssistChipDefaults.IconSize)) }
+                        )
+                    }
+                }
+            }
             // Se dibuja distinto según el estado de la consulta al microservicio
             when (val e = estado) {
                 RecintosUiState.Cargando -> Column(

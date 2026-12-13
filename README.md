@@ -22,7 +22,10 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - Lista y detalle de recintos deportivos, con el clima actual obtenido de una **API externa** (Open-Meteo).
 - Solicitud de reserva con validaciones: fecha no pasada, capacidad máxima y **choque de horarios** (validado por el microservicio).
 - "Mis reservas" con estado (pendiente, aprobada, rechazada) y opción de **cancelar** solicitudes pendientes.
-- Panel de administrador para aprobar o rechazar solicitudes.
+- Panel de administrador para aprobar o rechazar solicitudes, con el nombre y rol de quien pidió cada reserva.
+- **Gestión de recintos** para el administrador: crear, editar y eliminar recintos en el microservicio (POST, PUT y DELETE).
+- **Editar una reserva pendiente** (PUT) y **agenda de solo lectura** para el encargado de rama.
+- Límite de personas por rol, validado en la app y en el microservicio.
 - Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución).
 - Agregar reserva aprobada al **calendario** del dispositivo (recurso nativo).
 - **Microservicio propio** (Spring Boot) que guarda y administra las reservas, consumido desde la app con Retrofit.
@@ -34,7 +37,7 @@ Patrón **MVVM**:
 - `model/`: `Usuario` (entidad Room), `Rol` (enum con los permisos de cada rol), `Recinto` y `Reserva` (datos que vienen del microservicio).
 - `data/`: `UsuarioDao`, base de datos, `Repository` (Room), `ClimaRepository` (API externa), `ReservaRemoteRepository` y `RecintoRemoteRepository` (microservicio).
 - `network/`: Retrofit (`RetrofitClient`, `ClimaApi`, `ReservaApi`) y los DTO de las respuestas.
-- `viewmodel/`: AuthViewModel, ReservaViewModel, RecintoViewModel, ClimaViewModel (estado con StateFlow).
+- `viewmodel/`: AuthViewModel, ReservaViewModel, RecintoViewModel, GestionRecintosViewModel, ClimaViewModel (estado con StateFlow) y las validaciones (`ValidacionesUsuario`, `ValidacionesReserva`, `ValidacionesRecinto`), separadas de la UI para poder probarlas.
 - `ui/screens` y `ui/components`: pantallas y componentes con Jetpack Compose y Material 3.
 - `navigation/`: Navigation Compose.
 - `util/`: acceso al calendario.

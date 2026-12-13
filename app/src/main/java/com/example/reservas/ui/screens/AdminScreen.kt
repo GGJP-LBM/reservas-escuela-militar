@@ -1,5 +1,6 @@
 // RESPONSABLE: Martín Valdés
 // Panel del administrador: aprobar o rechazar las solicitudes pendientes.
+// La misma pantalla sirve como "Agenda" de solo lectura para el encargado de rama (soloLectura = true).
 package com.example.reservas.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +31,15 @@ import com.example.reservas.viewmodel.ReservaViewModel
 @Composable
 fun AdminScreen(
     onVolver: () -> Unit,
+    soloLectura: Boolean = false,
     reservaVm: ReservaViewModel = viewModel()
 ) {
     val reservas by reservaVm.todas.collectAsState()
     val error by reservaVm.error.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Cada vez que se entra a la pantalla se pide la lista actualizada
+    LaunchedEffect(Unit) { reservaVm.refrescar() }
 
     // Muestra el error del servidor (por ejemplo el 409) y luego lo limpia
     LaunchedEffect(error) {
@@ -44,8 +49,10 @@ fun AdminScreen(
         }
     }
 
+    val titulo = if (soloLectura) "Agenda de recintos" else "Panel de administrador"
+
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Panel de administrador", alVolver = onVolver) },
+        topBar = { BarraSuperior(titulo = titulo, alVolver = onVolver) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         if (reservas.isEmpty()) {
@@ -58,7 +65,8 @@ fun AdminScreen(
             ) {
                 items(reservas, key = { it.id }) { reserva ->
                     TarjetaReserva(reserva) {
-                        if (reserva.estado == "PENDIENTE") {
+                        // Solo el administrador ve los botones; el encargado de rama solo mira
+                        if (!soloLectura && reserva.estado == "PENDIENTE") {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { reservaVm.cambiarEstado(reserva.id, "APROBADA") }) {
                                     Text("Aprobar")

@@ -72,6 +72,16 @@ class ReservaRemoteRepositoryTest {
     }
 
     @Test
+    fun `obtener devuelve la reserva para editarla`() = runTest {
+        coEvery { api.obtener(1) } returns dto
+
+        val resultado = repo.obtener(1)
+
+        assertEquals(dto, resultado.getOrNull())
+        coVerify(exactly = 1) { api.obtener(1) }
+    }
+
+    @Test
     fun `aprobar llama al endpoint con el id recibido`() = runTest {
         coEvery { api.aprobar(any()) } returns dto.copy(estado = "APROBADA")
 

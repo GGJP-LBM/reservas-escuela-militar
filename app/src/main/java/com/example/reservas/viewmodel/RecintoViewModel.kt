@@ -35,9 +35,13 @@ class RecintoViewModel(
     // Lo llama el botón "Reintentar" de la pantalla
     fun reintentar() = cargar()
 
+    // Vuelve a pedir la lista sin mostrar "Cargando" si ya hay recintos en pantalla
+    // (se usa al volver a la lista, por ejemplo después de que el administrador edita un recinto)
+    fun refrescarEnSilencio() = cargar(mostrarCargando = _recintos.value.isEmpty())
+
     // GET /api/recintos
-    private fun cargar() {
-        _estado.value = RecintosUiState.Cargando
+    private fun cargar(mostrarCargando: Boolean = true) {
+        if (mostrarCargando) _estado.value = RecintosUiState.Cargando
         viewModelScope.launch {
             repo.listar()
                 .onSuccess {

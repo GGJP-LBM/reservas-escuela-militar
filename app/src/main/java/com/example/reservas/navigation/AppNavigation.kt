@@ -15,6 +15,7 @@ import androidx.navigation.navArgument
 import com.example.reservas.ui.screens.AdminScreen
 import com.example.reservas.ui.screens.DetalleRecintoScreen
 import com.example.reservas.ui.screens.EditarPerfilScreen
+import com.example.reservas.ui.screens.GestionRecintosScreen
 import com.example.reservas.ui.screens.LoginScreen
 import com.example.reservas.ui.screens.MisReservasScreen
 import com.example.reservas.ui.screens.NuevaReservaScreen
@@ -63,6 +64,8 @@ fun AppNavigation(authVm: AuthViewModel) {
                 onMisReservas = { nav.navigate("misReservas") },
                 onPerfil = { nav.navigate("perfil") },
                 onAdmin = { nav.navigate("admin") },
+                onGestionRecintos = { nav.navigate("gestionRecintos") },
+                onAgenda = { nav.navigate("agenda") },
                 onSalir = {
                     authVm.cerrarSesion()
                     nav.navigate("login") { popUpTo("recintos") { inclusive = true } }
@@ -94,12 +97,43 @@ fun AppNavigation(authVm: AuthViewModel) {
             )
         }
 
+        // Editar una reserva pendiente: se necesita el id de la reserva y el del recinto
+        composable(
+            route = "editarReserva/{reservaId}/{recintoId}",
+            arguments = listOf(
+                navArgument("reservaId") { type = NavType.IntType },
+                navArgument("recintoId") { type = NavType.IntType }
+            )
+        ) { entrada ->
+            val reservaId = entrada.arguments?.getInt("reservaId") ?: 0
+            val recintoId = entrada.arguments?.getInt("recintoId") ?: 0
+            NuevaReservaScreen(
+                authVm = authVm,
+                recintoId = recintoId,
+                reservaId = reservaId,
+                onVolver = { nav.popBackStack() }
+            )
+        }
+
         composable("misReservas") {
-            MisReservasScreen(authVm = authVm, onVolver = { nav.popBackStack() })
+            MisReservasScreen(
+                authVm = authVm,
+                onEditar = { reservaId, recintoId -> nav.navigate("editarReserva/$reservaId/$recintoId") },
+                onVolver = { nav.popBackStack() }
+            )
         }
 
         composable("admin") {
             AdminScreen(onVolver = { nav.popBackStack() })
+        }
+
+        // Agenda de solo lectura (encargado de rama): reutiliza la pantalla del administrador sin botones
+        composable("agenda") {
+            AdminScreen(onVolver = { nav.popBackStack() }, soloLectura = true)
+        }
+
+        composable("gestionRecintos") {
+            GestionRecintosScreen(onVolver = { nav.popBackStack() })
         }
 
         composable("perfil") {
