@@ -3,14 +3,16 @@
 package com.example.reservas
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.navigation.AppNavigation
 import com.example.reservas.ui.theme.ReservasTheme
 import com.example.reservas.viewmodel.AuthViewModel
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (en vez de ComponentActivity) porque BiometricPrompt la necesita para la huella.
+// Sigue funcionando igual con setContent, porque FragmentActivity hereda de ComponentActivity.
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
