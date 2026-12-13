@@ -14,6 +14,9 @@ private val EsquemaClaro = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFC8E6C9),
     onPrimaryContainer = Color(0xFF0B2A14),
+    secondary = Color(0xFF7A5E12),          // dorado del logo
+    secondaryContainer = Color(0xFFF6E7B8),
+    onSecondaryContainer = Color(0xFF2A1F00),
     background = Color(0xFFF8FAF7),
     surface = Color(0xFFF8FAF7)
 )
@@ -22,7 +25,10 @@ private val EsquemaOscuro = darkColorScheme(
     primary = Color(0xFF9FD3A7),
     onPrimary = Color(0xFF0B2A14),
     primaryContainer = Color(0xFF1F3D28),
-    onPrimaryContainer = Color(0xFFC8E6C9)
+    onPrimaryContainer = Color(0xFFC8E6C9),
+    secondary = Color(0xFFE3C46B),
+    secondaryContainer = Color(0xFF5A4500),
+    onSecondaryContainer = Color(0xFFF6E7B8)
 )
 
 @Composable
