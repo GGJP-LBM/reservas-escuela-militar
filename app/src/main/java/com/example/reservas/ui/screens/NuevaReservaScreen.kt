@@ -6,6 +6,7 @@ package com.example.reservas.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
+import com.example.reservas.ui.components.CampoFecha
 import com.example.reservas.ui.components.CampoTexto
+import com.example.reservas.ui.components.CargandoOError
 import com.example.reservas.viewmodel.AuthViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
 import com.example.reservas.viewmodel.ReservaViewModel
@@ -48,6 +52,7 @@ fun NuevaReservaScreen(
 ) {
     val estado by reservaVm.estado.collectAsState()
     val recintos by recintoVm.recintos.collectAsState()
+    val estadoRecintos by recintoVm.estado.collectAsState()
     val usuario by authVm.usuarioActual.collectAsState()
     val contexto = LocalContext.current
 
@@ -72,8 +77,23 @@ fun NuevaReservaScreen(
     Scaffold(
         topBar = { BarraSuperior(titulo = if (editando) "Editar reserva" else "Nueva reserva", alVolver = onVolver) }
     ) { padding ->
-        if (recinto == null || estado.cargandoEdicion) {
-            Text("Cargando...", modifier = Modifier.padding(padding).padding(24.dp))
+        // Sin recinto: cargando, error con Reintentar, o "ya no existe"
+        if (recinto == null) {
+            CargandoOError(
+                estado = estadoRecintos,
+                onReintentar = recintoVm::reintentar,
+                modifier = Modifier.padding(padding)
+            )
+            return@Scaffold
+        }
+        // Editando: se espera a que llegue la reserva desde el servidor
+        if (estado.cargandoEdicion) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
             return@Scaffold
         }
 
@@ -96,10 +116,11 @@ fun NuevaReservaScreen(
             )
             Spacer(Modifier.height(16.dp))
 
-            CampoTexto(
+            // La fecha se elige con un calendario (no se pueden elegir días pasados)
+            CampoFecha(
                 valor = estado.fecha,
                 alCambiar = reservaVm::onFechaChange,
-                etiqueta = "Fecha (dd/mm/aaaa)",
+                etiqueta = "Fecha de la reserva",
                 error = estado.errorFecha,
                 modifier = Modifier.fillMaxWidth()
             )

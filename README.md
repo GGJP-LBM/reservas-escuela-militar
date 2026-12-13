@@ -31,6 +31,9 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Microservicio propio** (Spring Boot) que guarda y administra las reservas, consumido desde la app con Retrofit.
 - Persistencia local con **Room (SQLite)** solo para las cuentas de usuario; recintos y reservas viven en el microservicio.
 - Animaciones: transiciones entre pantallas, mensajes de error animados, tarjetas animadas y cambio animado de color de estado.
+- **Identidad visual propia:** logo e ícono de la app (escudo con calendario, diseñados por el equipo como vectores en `res/drawable`), ilustración de cancha en el detalle del recinto e imagen por tipo de deporte en cada tarjeta.
+- Fecha elegida con **calendario (DatePicker)**, sin días pasados.
+- Estados de carga y error con botón **Reintentar** en todas las pantallas que dependen del microservicio.
 
 ## Arquitectura
 Patrón **MVVM**:
