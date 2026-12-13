@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
+import com.example.reservas.ui.components.ImagenRecinto
 import com.example.reservas.viewmodel.AuthViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
 import com.example.reservas.viewmodel.RecintosUiState
@@ -93,6 +94,15 @@ fun RecintosScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
             )
+            // Rol del usuario y su límite, para que sepa qué puede hacer
+            if (rol != null) {
+                Text(
+                    text = rol.etiqueta + (rol.maxPersonas?.let { " · hasta $it personas por reserva" } ?: ""),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                )
+            }
             // Accesos que dependen del rol: cada rol ve solo lo que puede hacer
             if (rol != null && (rol.puedeResolverSolicitudes || rol.puedeVerAgenda || rol.puedeGestionarRecintos)) {
                 Row(
@@ -166,10 +176,17 @@ private fun TarjetaRecinto(recinto: Recinto, alClick: () -> Unit) {
         enter = fadeIn() + expandVertically()
     ) {
         Card(modifier = Modifier.fillMaxWidth().clickable { alClick() }) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(recinto.nombre, style = MaterialTheme.typography.titleMedium)
-                Text(recinto.tipo, style = MaterialTheme.typography.bodyMedium)
-                Text("Capacidad: ${recinto.capacidad} personas", style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Imagen según el deporte del recinto
+                ImagenRecinto(tipo = recinto.tipo)
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Text(recinto.nombre, style = MaterialTheme.typography.titleMedium)
+                    Text(recinto.tipo, style = MaterialTheme.typography.bodyMedium)
+                    Text("Capacidad: ${recinto.capacidad} personas", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
