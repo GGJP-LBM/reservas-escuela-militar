@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.reservas.ReservasApp
 import com.example.reservas.model.Rol
 import com.example.reservas.model.Usuario
+import com.example.reservas.util.PreferenciasHuella
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,6 +85,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _editar = MutableStateFlow(EditarPerfilState())
     val editar: StateFlow<EditarPerfilState> = _editar.asStateFlow()
+
+    // Huella dactilar: correo de la cuenta que activó la huella en este teléfono (null = nadie)
+    private val prefsHuella = PreferenciasHuella(app)
+    private val _correoHuella = MutableStateFlow(prefsHuella.correoGuardado())
+    val correoHuella: StateFlow<String?> = _correoHuella.asStateFlow()
 
     private val mensajeErrorBd = "No se pudo acceder a la base de datos del teléfono"
 
@@ -288,6 +294,43 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    // ---------- Huella dactilar (la usan Login y Perfil) ----------
+    // Se llama desde Perfil, DESPUÉS de que la huella fue reconocida: recuerda esta cuenta
+    fun activarHuella() {
+        val usuario = _usuarioActual.value ?: return
+        prefsHuella.guardar(usuario.correo)
+        _correoHuella.value = usuario.correo
+    }
+
+    fun desactivarHuella() {
+        prefsHuella.borrar()
+        _correoHuella.value = null
+    }
+
+    // Se llama desde Login, DESPUÉS de que la huella fue reconocida: abre la sesión de la cuenta recordada.
+    // No se guarda ni se pide la clave: solo se busca el usuario por su correo en Room.
+    fun ingresarConHuella() {
+        val correo = _correoHuella.value ?: return
+        viewModelScope.launch {
+            try {
+                val usuario = repo.buscarUsuarioPorCorreo(correo)
+                if (usuario == null) {
+                    // La cuenta ya no existe: se olvida la huella y se pide la clave normal
+                    desactivarHuella()
+                    _login.update { it.copy(errorGeneral = "La cuenta de la huella ya no existe. Ingresa con tu clave") }
+                } else {
+                    _usuarioActual.value = usuario
+                    _login.value = LoginState()
+                }
+            } catch (e: SQLiteException) {
+                _login.update { it.copy(errorGeneral = mensajeErrorBd) }
+            }
+        }
+    }
+
+    fun mostrarErrorHuella(mensaje: String) =
+        _login.update { it.copy(errorGeneral = mensaje) }
 
     // ---------- Foto de perfil (la usa la pantalla de Bastián) ----------
     fun actualizarFoto(ruta: String) {

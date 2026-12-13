@@ -78,6 +78,11 @@ dependencies {
     // Muestra en Logcat cada petición y respuesta (muy útil para depurar)
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
+    // Huella dactilar: BiometricPrompt (diálogo del sistema para leer la huella)
+    implementation("androidx.biometric:biometric:1.1.0")
+    // BiometricPrompt necesita FragmentActivity; fijamos una versión compatible con activity-compose
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+
     // Pruebas unitarias
     // JUnit: ejecuta los tests (@Test) y las comprobaciones (assertEquals, assertTrue)
     testImplementation("junit:junit:4.13.2")

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ilustración propia de una cancha vista desde arriba. Se usa como imagen de cabecera
+     en el detalle de cada recinto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="140dp"
+    android:viewportWidth="320"
+    android:viewportHeight="140">
+    <!-- Pasto -->
+    <path
+        android:fillColor="#2E5339"
+        android:pathData="M12,0 H308 A12,12 0 0 1 320,12 V128 A12,12 0 0 1 308,140 H12 A12,12 0 0 1 0,128 V12 A12,12 0 0 1 12,0 Z" />
+    <!-- Franjas del pasto -->
+    <path
+        android:fillColor="#3B6A48"
+        android:pathData="M40,0 h40 v140 h-40 z M120,0 h40 v140 h-40 z M200,0 h40 v140 h-40 z M280,0 h28 a12,12 0 0 1 12,12 v116 a12,12 0 0 1 -12,12 h-28 z" />
+    <!-- Líneas de la cancha -->
+    <path
+        android:pathData="M16,14 H304 V126 H16 Z M160,14 V126 M136,70 A24,24 0 1 0 184,70 A24,24 0 1 0 136,70 M16,44 H52 V96 H16 M304,44 H268 V96 H304"
+        android:strokeAlpha="0.85"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFFF" />
+    <!-- Punto central dorado -->
+    <path
+        android:fillColor="#C9A227"
+        android:pathData="M156,70 A4,4 0 1 0 164,70 A4,4 0 1 0 156,70 Z" />
+</vector>
