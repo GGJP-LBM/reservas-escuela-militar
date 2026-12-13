@@ -34,5 +34,11 @@ class Reserva(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    var estado: EstadoReserva = EstadoReserva.PENDIENTE
+    var estado: EstadoReserva = EstadoReserva.PENDIENTE,
+
+    // Quién pidió la reserva (los usuarios viven en la app, así que el nombre y el rol vienen en la solicitud).
+    // Son opcionales para no romper reservas antiguas que no los tienen.
+    var usuarioNombre: String? = null,
+
+    var rolUsuario: String? = null
 )
