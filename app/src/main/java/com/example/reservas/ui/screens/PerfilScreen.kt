@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.viewmodel.AuthViewModel
 import java.io.File
@@ -47,6 +49,7 @@ import java.io.FileOutputStream
 @Composable
 fun PerfilScreen(
     authVm: AuthViewModel,
+    onEditar: () -> Unit,
     onVolver: () -> Unit
 ) {
     val contexto = LocalContext.current
@@ -112,6 +115,11 @@ fun PerfilScreen(
             Spacer(Modifier.height(16.dp))
             Text(usuario?.nombre ?: "", style = MaterialTheme.typography.titleLarge)
             Text(usuario?.correo ?: "", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Rol: ${usuario?.rolActual()?.etiqueta ?: ""}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.height(24.dp))
 
             Button(onClick = {
@@ -125,6 +133,11 @@ fun PerfilScreen(
                 Icon(Icons.Default.CameraAlt, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Tomar foto")
+            }
+
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onEditar) {
+                Text("Editar mis datos")
             }
 
             if (mensaje != null) {

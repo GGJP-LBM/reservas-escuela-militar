@@ -1,13 +1,14 @@
 // RESPONSABLE: Luis Romero
-// ViewModel de usuarios: registro, login, sesión actual y foto de perfil.
-// Todas las validaciones están aquí (lógica), NO en las pantallas.
+// ViewModel de usuarios: registro (con rol), login, recuperar clave, editar perfil, sesión actual y foto.
+// Las validaciones están en ValidacionesUsuario (lógica separada), NO en las pantallas.
 package com.example.reservas.viewmodel
 
 import android.app.Application
-import android.util.Patterns
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.reservas.ReservasApp
+import com.example.reservas.model.Rol
 import com.example.reservas.model.Usuario
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +21,13 @@ data class RegistroState(
     val nombre: String = "",
     val correo: String = "",
     val clave: String = "",
+    val palabraSecreta: String = "",
+    val rol: Rol = Rol.ALUMNO,
     val errorNombre: String? = null,
     val errorCorreo: String? = null,
     val errorClave: String? = null,
+    val errorPalabra: String? = null,
+    val errorGeneral: String? = null,
     val registrado: Boolean = false
 )
 
@@ -33,6 +38,32 @@ data class LoginState(
     val errorCorreo: String? = null,
     val errorClave: String? = null,
     val errorGeneral: String? = null
+)
+
+// Estado de la pantalla "Recuperar clave"
+data class RecuperarState(
+    val correo: String = "",
+    val palabraSecreta: String = "",
+    val nuevaClave: String = "",
+    val confirmacion: String = "",
+    val errorCorreo: String? = null,
+    val errorPalabra: String? = null,
+    val errorClave: String? = null,
+    val errorConfirmacion: String? = null,
+    val errorGeneral: String? = null,
+    val listo: Boolean = false
+)
+
+// Estado de la pantalla "Editar perfil"
+data class EditarPerfilState(
+    val nombre: String = "",
+    val claveActual: String = "",
+    val nuevaClave: String = "",
+    val errorNombre: String? = null,
+    val errorClaveActual: String? = null,
+    val errorNuevaClave: String? = null,
+    val errorGeneral: String? = null,
+    val guardado: Boolean = false
 )
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
@@ -48,10 +79,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _login = MutableStateFlow(LoginState())
     val login: StateFlow<LoginState> = _login.asStateFlow()
 
+    private val _recuperar = MutableStateFlow(RecuperarState())
+    val recuperar: StateFlow<RecuperarState> = _recuperar.asStateFlow()
+
+    private val _editar = MutableStateFlow(EditarPerfilState())
+    val editar: StateFlow<EditarPerfilState> = _editar.asStateFlow()
+
+    private val mensajeErrorBd = "No se pudo acceder a la base de datos del teléfono"
+
     // ---------- Registro ----------
     fun onNombreChange(valor: String) = _registro.update { it.copy(nombre = valor, errorNombre = null) }
     fun onCorreoRegistroChange(valor: String) = _registro.update { it.copy(correo = valor, errorCorreo = null) }
     fun onClaveRegistroChange(valor: String) = _registro.update { it.copy(clave = valor, errorClave = null) }
+    fun onPalabraRegistroChange(valor: String) = _registro.update { it.copy(palabraSecreta = valor, errorPalabra = null) }
+    fun onRolChange(valor: Rol) = _registro.update { it.copy(rol = valor) }
 
     fun limpiarRegistro() {
         _registro.value = RegistroState()
@@ -59,31 +100,43 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun registrar() {
         val actual = _registro.value
-        val errorNombre = validarNombre(actual.nombre)
-        val errorCorreo = validarCorreo(actual.correo)
-        val errorClave = validarClave(actual.clave)
+        val errorNombre = ValidacionesUsuario.validarNombre(actual.nombre)
+        val errorCorreo = ValidacionesUsuario.validarCorreo(actual.correo)
+        val errorClave = ValidacionesUsuario.validarClave(actual.clave)
+        val errorPalabra = ValidacionesUsuario.validarPalabraSecreta(actual.palabraSecreta)
 
-        if (errorNombre != null || errorCorreo != null || errorClave != null) {
+        if (errorNombre != null || errorCorreo != null || errorClave != null || errorPalabra != null) {
             _registro.update {
-                it.copy(errorNombre = errorNombre, errorCorreo = errorCorreo, errorClave = errorClave)
+                it.copy(
+                    errorNombre = errorNombre,
+                    errorCorreo = errorCorreo,
+                    errorClave = errorClave,
+                    errorPalabra = errorPalabra
+                )
             }
             return
         }
 
         viewModelScope.launch {
-            // Regla de negocio: no puede haber dos usuarios con el mismo correo
-            if (repo.buscarUsuarioPorCorreo(actual.correo.trim()) != null) {
-                _registro.update { it.copy(errorCorreo = "Este correo ya está registrado") }
-                return@launch
-            }
-            repo.registrarUsuario(
-                Usuario(
-                    nombre = actual.nombre.trim(),
-                    correo = actual.correo.trim(),
-                    clave = actual.clave
+            try {
+                // Regla de negocio: no puede haber dos usuarios con el mismo correo
+                if (repo.buscarUsuarioPorCorreo(actual.correo.trim()) != null) {
+                    _registro.update { it.copy(errorCorreo = "Este correo ya está registrado") }
+                    return@launch
+                }
+                repo.registrarUsuario(
+                    Usuario(
+                        nombre = actual.nombre.trim(),
+                        correo = actual.correo.trim(),
+                        clave = actual.clave,
+                        rol = actual.rol.name,
+                        palabraSecreta = actual.palabraSecreta.trim()
+                    )
                 )
-            )
-            _registro.update { it.copy(registrado = true) }
+                _registro.update { it.copy(registrado = true) }
+            } catch (e: SQLiteException) {
+                _registro.update { it.copy(errorGeneral = mensajeErrorBd) }
+            }
         }
     }
 
@@ -105,12 +158,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         viewModelScope.launch {
-            val usuario = repo.login(actual.correo.trim(), actual.clave)
-            if (usuario == null) {
-                _login.update { it.copy(errorGeneral = "Correo o clave incorrectos") }
-            } else {
-                _usuarioActual.value = usuario
-                _login.value = LoginState()
+            try {
+                val usuario = repo.login(actual.correo.trim(), actual.clave)
+                if (usuario == null) {
+                    _login.update { it.copy(errorGeneral = "Correo o clave incorrectos") }
+                } else {
+                    _usuarioActual.value = usuario
+                    _login.value = LoginState()
+                }
+            } catch (e: SQLiteException) {
+                _login.update { it.copy(errorGeneral = mensajeErrorBd) }
             }
         }
     }
@@ -119,33 +176,130 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _usuarioActual.value = null
     }
 
+    // ---------- Recuperar clave ----------
+    fun onCorreoRecuperarChange(valor: String) =
+        _recuperar.update { it.copy(correo = valor, errorCorreo = null, errorGeneral = null) }
+
+    fun onPalabraRecuperarChange(valor: String) =
+        _recuperar.update { it.copy(palabraSecreta = valor, errorPalabra = null, errorGeneral = null) }
+
+    fun onNuevaClaveRecuperarChange(valor: String) =
+        _recuperar.update { it.copy(nuevaClave = valor, errorClave = null) }
+
+    fun onConfirmacionRecuperarChange(valor: String) =
+        _recuperar.update { it.copy(confirmacion = valor, errorConfirmacion = null) }
+
+    fun limpiarRecuperar() {
+        _recuperar.value = RecuperarState()
+    }
+
+    fun recuperarClave() {
+        val actual = _recuperar.value
+        val errorCorreo = ValidacionesUsuario.validarCorreo(actual.correo)
+        val errorPalabra = if (actual.palabraSecreta.isBlank()) "Ingresa tu palabra secreta" else null
+        val errorClave = ValidacionesUsuario.validarClave(actual.nuevaClave)
+        val errorConfirmacion = ValidacionesUsuario.validarConfirmacion(actual.nuevaClave, actual.confirmacion)
+
+        if (errorCorreo != null || errorPalabra != null || errorClave != null || errorConfirmacion != null) {
+            _recuperar.update {
+                it.copy(
+                    errorCorreo = errorCorreo,
+                    errorPalabra = errorPalabra,
+                    errorClave = errorClave,
+                    errorConfirmacion = errorConfirmacion
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val usuario = repo.buscarUsuarioPorCorreo(actual.correo.trim())
+                when {
+                    usuario == null ->
+                        _recuperar.update { it.copy(errorCorreo = "No existe una cuenta con ese correo") }
+
+                    !ValidacionesUsuario.palabraCoincide(usuario.palabraSecreta, actual.palabraSecreta) ->
+                        _recuperar.update { it.copy(errorPalabra = "La palabra secreta no coincide") }
+
+                    else -> {
+                        repo.actualizarUsuario(usuario.copy(clave = actual.nuevaClave))
+                        _recuperar.update { it.copy(listo = true) }
+                    }
+                }
+            } catch (e: SQLiteException) {
+                _recuperar.update { it.copy(errorGeneral = mensajeErrorBd) }
+            }
+        }
+    }
+
+    // ---------- Editar perfil ----------
+    // Se llama al abrir la pantalla: parte con el nombre actual
+    fun cargarEdicion() {
+        _editar.value = EditarPerfilState(nombre = _usuarioActual.value?.nombre ?: "")
+    }
+
+    fun onNombreEditarChange(valor: String) =
+        _editar.update { it.copy(nombre = valor, errorNombre = null, errorGeneral = null) }
+
+    fun onClaveActualChange(valor: String) =
+        _editar.update { it.copy(claveActual = valor, errorClaveActual = null) }
+
+    fun onNuevaClaveEditarChange(valor: String) =
+        _editar.update { it.copy(nuevaClave = valor, errorNuevaClave = null) }
+
+    fun guardarPerfil() {
+        val usuario = _usuarioActual.value ?: return
+        val actual = _editar.value
+        val cambiaClave = actual.nuevaClave.isNotBlank()
+
+        val errorNombre = ValidacionesUsuario.validarNombre(actual.nombre)
+        // La clave solo se valida si el usuario quiere cambiarla
+        val errorClaveActual = when {
+            !cambiaClave -> null
+            actual.claveActual.isBlank() -> "Ingresa tu clave actual"
+            actual.claveActual != usuario.clave -> "La clave actual no es correcta"
+            else -> null
+        }
+        val errorNuevaClave = if (cambiaClave) ValidacionesUsuario.validarClave(actual.nuevaClave) else null
+
+        if (errorNombre != null || errorClaveActual != null || errorNuevaClave != null) {
+            _editar.update {
+                it.copy(
+                    errorNombre = errorNombre,
+                    errorClaveActual = errorClaveActual,
+                    errorNuevaClave = errorNuevaClave
+                )
+            }
+            return
+        }
+
+        val actualizado = usuario.copy(
+            nombre = actual.nombre.trim(),
+            clave = if (cambiaClave) actual.nuevaClave else usuario.clave
+        )
+        viewModelScope.launch {
+            try {
+                repo.actualizarUsuario(actualizado)
+                _usuarioActual.value = actualizado
+                _editar.update { it.copy(guardado = true) }
+            } catch (e: SQLiteException) {
+                _editar.update { it.copy(errorGeneral = mensajeErrorBd) }
+            }
+        }
+    }
+
     // ---------- Foto de perfil (la usa la pantalla de Bastián) ----------
     fun actualizarFoto(ruta: String) {
         val usuario = _usuarioActual.value ?: return
         val actualizado = usuario.copy(fotoPath = ruta)
         viewModelScope.launch {
-            repo.actualizarUsuario(actualizado)
-            _usuarioActual.value = actualizado
+            try {
+                repo.actualizarUsuario(actualizado)
+                _usuarioActual.value = actualizado
+            } catch (e: SQLiteException) {
+                // Si falla, se mantiene la foto anterior
+            }
         }
-    }
-
-    // ---------- Funciones de validación ----------
-    private fun validarNombre(nombre: String): String? = when {
-        nombre.isBlank() -> "El nombre es obligatorio"
-        nombre.trim().length < 3 -> "Debe tener al menos 3 letras"
-        else -> null
-    }
-
-    private fun validarCorreo(correo: String): String? = when {
-        correo.isBlank() -> "El correo es obligatorio"
-        !Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches() -> "Correo no válido"
-        else -> null
-    }
-
-    private fun validarClave(clave: String): String? = when {
-        clave.isBlank() -> "La clave es obligatoria"
-        clave.length < 6 -> "Debe tener al menos 6 caracteres"
-        !clave.any { it.isDigit() } -> "Debe incluir al menos un número"
-        else -> null
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.Recinto
+import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.viewmodel.AuthViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
@@ -66,8 +67,8 @@ fun RecintosScreen(
                     IconButton(onClick = onMisReservas) {
                         Icon(Icons.Default.DateRange, contentDescription = "Mis reservas")
                     }
-                    // Solo el administrador ve el botón del panel
-                    if (usuario?.esAdmin == true) {
+                    // Solo los roles que pueden aprobar solicitudes (administrador) ven el panel
+                    if (usuario?.rolActual()?.puedeResolverSolicitudes == true) {
                         IconButton(onClick = onAdmin) {
                             Icon(Icons.Default.Settings, contentDescription = "Administrador")
                         }

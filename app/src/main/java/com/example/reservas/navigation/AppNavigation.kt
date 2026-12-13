@@ -14,11 +14,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.reservas.ui.screens.AdminScreen
 import com.example.reservas.ui.screens.DetalleRecintoScreen
+import com.example.reservas.ui.screens.EditarPerfilScreen
 import com.example.reservas.ui.screens.LoginScreen
 import com.example.reservas.ui.screens.MisReservasScreen
 import com.example.reservas.ui.screens.NuevaReservaScreen
 import com.example.reservas.ui.screens.PerfilScreen
 import com.example.reservas.ui.screens.RecintosScreen
+import com.example.reservas.ui.screens.RecuperarClaveScreen
 import com.example.reservas.ui.screens.RegistroScreen
 import com.example.reservas.viewmodel.AuthViewModel
 
@@ -39,6 +41,7 @@ fun AppNavigation(authVm: AuthViewModel) {
             LoginScreen(
                 authVm = authVm,
                 onRegistro = { nav.navigate("registro") },
+                onRecuperar = { nav.navigate("recuperar") },
                 onLoginOk = {
                     nav.navigate("recintos") { popUpTo("login") { inclusive = true } }
                 }
@@ -47,6 +50,10 @@ fun AppNavigation(authVm: AuthViewModel) {
 
         composable("registro") {
             RegistroScreen(authVm = authVm, onVolver = { nav.popBackStack() })
+        }
+
+        composable("recuperar") {
+            RecuperarClaveScreen(authVm = authVm, onVolver = { nav.popBackStack() })
         }
 
         composable("recintos") {
@@ -96,7 +103,15 @@ fun AppNavigation(authVm: AuthViewModel) {
         }
 
         composable("perfil") {
-            PerfilScreen(authVm = authVm, onVolver = { nav.popBackStack() })
+            PerfilScreen(
+                authVm = authVm,
+                onEditar = { nav.navigate("editarPerfil") },
+                onVolver = { nav.popBackStack() }
+            )
+        }
+
+        composable("editarPerfil") {
+            EditarPerfilScreen(authVm = authVm, onVolver = { nav.popBackStack() })
         }
     }
 }
