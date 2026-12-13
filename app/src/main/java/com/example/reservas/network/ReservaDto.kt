@@ -12,7 +12,9 @@ data class ReservaDto(
     val bloque: String,               // por ejemplo "08:00 - 10:00"
     val motivo: String,
     val personas: Int,
-    val estado: String? = null        // PENDIENTE, APROBADA o RECHAZADA (el servidor lo fija en PENDIENTE al crear)
+    val estado: String? = null,       // PENDIENTE, APROBADA o RECHAZADA (el servidor lo fija en PENDIENTE al crear)
+    val usuarioNombre: String? = null, // quién pide la reserva (los usuarios viven en la app)
+    val rolUsuario: String? = null     // rol de quien pide: el servidor valida el máximo de personas por rol
 )
 
 // Forma del error que devuelve el servidor, por ejemplo {"status":409,"message":"..."}

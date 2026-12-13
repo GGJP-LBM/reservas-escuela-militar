@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.reservas.model.Reserva
+import com.example.reservas.model.Rol
 
 @Composable
 fun TarjetaReserva(
@@ -38,6 +39,15 @@ fun TarjetaReserva(
             Text(reserva.recintoNombre, style = MaterialTheme.typography.titleMedium)
             Text("${reserva.fecha}  ·  ${reserva.bloque}")
             Text("${reserva.personas} personas  ·  ${reserva.motivo}")
+            // Quién la pidió (sirve en el panel del administrador y en la agenda)
+            if (reserva.usuarioNombre.isNotBlank()) {
+                val rol = if (reserva.rolUsuario.isNotBlank()) " (${Rol.desde(reserva.rolUsuario).etiqueta})" else ""
+                Text(
+                    "Solicitado por: ${reserva.usuarioNombre}$rol",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Text(reserva.estado, color = colorEstado, fontWeight = FontWeight.Bold)
             acciones()

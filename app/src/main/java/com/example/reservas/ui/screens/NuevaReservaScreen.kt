@@ -1,5 +1,6 @@
 // RESPONSABLE: Martín Valdés
 // Formulario de nueva reserva (formulario validado + retroalimentación visual).
+// Si llega un reservaId, la misma pantalla sirve para editar una reserva pendiente (PUT).
 package com.example.reservas.ui.screens
 
 import android.widget.Toast
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.ui.components.CampoTexto
 import com.example.reservas.viewmodel.AuthViewModel
@@ -39,6 +42,7 @@ fun NuevaReservaScreen(
     authVm: AuthViewModel,
     recintoId: Int,
     onVolver: () -> Unit,
+    reservaId: Int? = null,     // null = reserva nueva; con valor = editar esa reserva
     reservaVm: ReservaViewModel = viewModel(),
     recintoVm: RecintoViewModel = viewModel()
 ) {
@@ -48,26 +52,33 @@ fun NuevaReservaScreen(
     val contexto = LocalContext.current
 
     val recinto = recintos.find { it.id == recintoId }
+    val editando = reservaId != null
 
-    // Al entrar, el formulario parte vacío
-    LaunchedEffect(Unit) { reservaVm.limpiar() }
+    // Al entrar: formulario vacío (nueva) o cargado con los datos de la reserva (edición)
+    LaunchedEffect(reservaId) {
+        if (reservaId == null) reservaVm.limpiar() else reservaVm.cargarParaEditar(reservaId)
+    }
 
     // Cuando se guarda correctamente, avisamos y volvemos
     LaunchedEffect(estado.guardada) {
         if (estado.guardada) {
-            Toast.makeText(contexto, "Reserva enviada, queda pendiente de aprobación", Toast.LENGTH_LONG).show()
+            val texto = if (editando) "Reserva actualizada" else "Reserva enviada, queda pendiente de aprobación"
+            Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
             reservaVm.limpiar()
             onVolver()
         }
     }
 
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Nueva reserva", alVolver = onVolver) }
+        topBar = { BarraSuperior(titulo = if (editando) "Editar reserva" else "Nueva reserva", alVolver = onVolver) }
     ) { padding ->
-        if (recinto == null) {
+        if (recinto == null || estado.cargandoEdicion) {
             Text("Cargando...", modifier = Modifier.padding(padding).padding(24.dp))
             return@Scaffold
         }
+
+        // Límite de personas según el rol de quien reserva
+        val limite = usuario?.rolActual()?.limitePersonas(recinto.capacidad) ?: recinto.capacidad
 
         Column(
             modifier = Modifier
@@ -78,6 +89,11 @@ fun NuevaReservaScreen(
         ) {
             Text(recinto.nombre, style = MaterialTheme.typography.titleLarge)
             Text("Capacidad máxima: ${recinto.capacidad} personas")
+            Text(
+                "Tu límite: $limite personas",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.height(16.dp))
 
             CampoTexto(
@@ -129,11 +145,11 @@ fun NuevaReservaScreen(
             Button(
                 onClick = {
                     val u = usuario
-                    if (u != null) reservaVm.guardar(u.id, recinto)
+                    if (u != null) reservaVm.guardar(u, recinto)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Enviar solicitud")
+                Text(if (editando) "Guardar cambios" else "Enviar solicitud")
             }
         }
     }

@@ -18,6 +18,9 @@ class ReservaRemoteRepository(
 ) {
     suspend fun listar(): Result<List<ReservaDto>> = llamar { api.listar() }
 
+    // GET /api/reservas/{id} (se usa para cargar una reserva y editarla)
+    suspend fun obtener(id: Long): Result<ReservaDto> = llamar { api.obtener(id) }
+
     suspend fun porUsuario(usuarioId: Long): Result<List<ReservaDto>> =
         llamar { api.porUsuario(usuarioId) }
 
@@ -66,5 +69,7 @@ fun ReservaDto.aReserva() = Reserva(
     bloque = bloque,
     motivo = motivo,
     personas = personas,
-    estado = estado ?: "PENDIENTE"
+    estado = estado ?: "PENDIENTE",
+    usuarioNombre = usuarioNombre ?: "",
+    rolUsuario = rolUsuario ?: ""
 )
