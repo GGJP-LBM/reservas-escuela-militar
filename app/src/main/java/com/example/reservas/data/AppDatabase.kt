@@ -1,5 +1,7 @@
 // RESPONSABLE: Luis Romero
-// Base de datos Room (SQLite). Al crearse por primera vez se cargan los recintos y un usuario administrador.
+// Base de datos Room (SQLite) LOCAL. Solo guarda las cuentas de usuario.
+// Versión 2: se agregó el rol y la palabra secreta, y se quitaron las tablas de recintos y reservas
+// (ahora viven en el microservicio). Con fallbackToDestructiveMigration la base vieja se borra y se crea de nuevo.
 package com.example.reservas.data
 
 import android.content.Context
@@ -7,47 +9,46 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.reservas.model.Recinto
-import com.example.reservas.model.Reserva
 import com.example.reservas.model.Usuario
 
 @Database(
-    entities = [Usuario::class, Recinto::class, Reserva::class],
-    version = 1,
+    entities = [Usuario::class],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun usuarioDao(): UsuarioDao
-    abstract fun recintoDao(): RecintoDao
-    abstract fun reservaDao(): ReservaDao
 
     companion object {
         fun crear(context: Context): AppDatabase {
             return Room.databaseBuilder(context, AppDatabase::class.java, "reservas.db")
+                .fallbackToDestructiveMigration()
                 .addCallback(object : RoomDatabase.Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        db.execSQL(
-                            "INSERT INTO recintos (nombre, tipo, capacidad) VALUES " +
-                                "('Estadio', 'Fútbol y atletismo', 200)," +
-                                "('Cancha de Rugby N.° 2', 'Rugby', 60)," +
-                                "('Cancha de Fútbol N.° 2', 'Fútbol', 40)," +
-                                "('Gimnasio de Básquetbol', 'Básquetbol', 50)," +
-                                "('Gimnasio de Vóleibol', 'Vóleibol', 40)," +
-                                "('Multicancha N.° 1', 'Multideporte', 30)," +
-                                "('Multicancha N.° 2', 'Multideporte', 30)," +
-                                "('Sala de Musculación', 'Musculación', 25)," +
-                                "('Tatami', 'Combate', 20)"
-                        )
-                        // Usuario administrador de prueba: admin@em.cl / Admin123
-                        db.execSQL(
-                            "INSERT INTO usuarios (nombre, correo, clave, esAdmin) VALUES " +
-                                "('Administrador', 'admin@em.cl', 'Admin123', 1)"
-                        )
+                    // onOpen se ejecuta cada vez que se abre la base (también después de recrearla),
+                    // por eso aquí se cargan los usuarios de prueba si la tabla está vacía
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        cargarUsuariosDePrueba(db)
                     }
                 })
                 .build()
+        }
+
+        // Un usuario de prueba por cada rol (todos con palabra secreta "escuela")
+        private fun cargarUsuariosDePrueba(db: SupportSQLiteDatabase) {
+            val cantidad = db.query("SELECT COUNT(*) FROM usuarios").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            if (cantidad > 0) return
+
+            db.execSQL(
+                "INSERT INTO usuarios (nombre, correo, clave, rol, palabraSecreta) VALUES " +
+                    "('Administrador', 'admin@em.cl', 'Admin123', 'ADMINISTRADOR', 'escuela')," +
+                    "('Encargado Rama Rugby', 'rama@em.cl', 'Rama1234', 'ENCARGADO_RAMA', 'escuela')," +
+                    "('Alumno de Prueba', 'alumno@em.cl', 'Alumno123', 'ALUMNO', 'escuela')," +
+                    "('Club Externo', 'externo@em.cl', 'Externo123', 'EXTERNO', 'escuela')"
+            )
         }
     }
 }

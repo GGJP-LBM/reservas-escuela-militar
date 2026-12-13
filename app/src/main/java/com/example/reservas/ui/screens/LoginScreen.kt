@@ -29,6 +29,7 @@ import com.example.reservas.viewmodel.AuthViewModel
 fun LoginScreen(
     authVm: AuthViewModel,
     onRegistro: () -> Unit,
+    onRecuperar: () -> Unit,
     onLoginOk: () -> Unit
 ) {
     val estado by authVm.login.collectAsState()
@@ -80,6 +81,9 @@ fun LoginScreen(
             }
             TextButton(onClick = onRegistro) {
                 Text("¿No tienes cuenta? Regístrate")
+            }
+            TextButton(onClick = onRecuperar) {
+                Text("¿Olvidaste tu clave?")
             }
         }
     }

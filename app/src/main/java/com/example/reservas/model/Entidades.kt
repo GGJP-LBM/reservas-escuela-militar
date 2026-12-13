@@ -1,5 +1,8 @@
 // RESPONSABLE: Luis Romero
-// MODEL: las "tablas" de la base de datos. Cada data class con @Entity es una tabla de Room.
+// MODEL: datos de la app.
+// - Usuario es la única tabla de Room (almacenamiento LOCAL): las cuentas viven en el teléfono.
+// - Recinto y Reserva ya NO son tablas de Room: vienen del microservicio (almacenamiento EXTERNO)
+//   y aquí son solo las clases que usan las pantallas.
 package com.example.reservas.model
 
 import androidx.room.Entity
@@ -11,21 +14,23 @@ data class Usuario(
     val nombre: String,
     val correo: String,
     val clave: String,
-    val esAdmin: Boolean = false,
+    val rol: String = Rol.ALUMNO.name,      // se guarda el nombre del enum Rol
+    val palabraSecreta: String = "",         // se usa para recuperar la clave
     val fotoPath: String? = null
 )
 
-@Entity(tableName = "recintos")
+// Rol del usuario como enum (en Room se guarda como texto)
+fun Usuario.rolActual(): Rol = Rol.desde(rol)
+
 data class Recinto(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val id: Int = 0,
     val nombre: String,
     val tipo: String,
     val capacidad: Int
 )
 
-@Entity(tableName = "reservas")
 data class Reserva(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val id: Int = 0,
     val usuarioId: Int,
     val recintoId: Int,
     val recintoNombre: String,
