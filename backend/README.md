@@ -41,11 +41,14 @@ Kotlin, Spring Boot 4.2, Spring Data JPA, H2, JUnit 5, MockK, Gradle (Kotlin DSL
   "bloque": "08:00 - 10:00",
   "motivo": "Taller de liderazgo",
   "personas": 20,
-  "estado": "PENDIENTE"
+  "estado": "PENDIENTE",
+  "usuarioNombre": "Alumno de Prueba",
+  "rolUsuario": "ALUMNO"
 }
 ```
 - `fecha` en formato `dd/MM/yyyy`.
 - `estado`: `PENDIENTE`, `APROBADA` o `RECHAZADA`. Al crear siempre queda `PENDIENTE`.
+- `usuarioNombre` y `rolUsuario`: quién pidió la reserva. Son opcionales (las reservas antiguas no los tienen). Roles válidos: `ADMINISTRADOR`, `ENCARGADO_RAMA`, `ALUMNO` (máximo 20 personas) y `EXTERNO` (máximo 10 personas).
 - Bloques válidos: `08:00 - 10:00`, `10:00 - 12:00`, `12:00 - 14:00`, `14:00 - 16:00`, `16:00 - 18:00`.
 
 ## Endpoints
@@ -92,6 +95,8 @@ Formato de error: `{"status": 400, "message": "..."}`
 | 404 | Recinto inexistente al crear o modificar |
 | 409 | Choque con una reserva `APROBADA` (mismo recinto, fecha y bloque) |
 | 409 | Aprobar o rechazar una reserva que no está `PENDIENTE` |
+| 409 | Modificar una reserva que no está `PENDIENTE` |
+| 400 | Rol no válido, o más personas que el máximo del rol (alumno 20, externo 10) |
 
 Al aprobar se vuelve a validar el horario, así que una reserva pendiente puede fallar con 400 (fecha ya pasada) o 409 (otra reserva se aprobó antes en ese bloque).
 
@@ -115,7 +120,7 @@ curl -X POST http://localhost:8080/api/reservas -H "Content-Type: application/js
 > La fecha del ejemplo debe ser igual o posterior a hoy; si no, responde 400.
 
 ## Pruebas unitarias
-66 pruebas con JUnit 5 y MockK, distribuidas así:
+74 pruebas con JUnit 5 y MockK, distribuidas así:
 
 | Archivo | Pruebas |
 |---|---|
@@ -124,6 +129,7 @@ curl -X POST http://localhost:8080/api/reservas -H "Content-Type: application/js
 | `RecintoServiceNombreDuplicadoTest` | 3 |
 | `ReservaControllerTest` | 12 |
 | `RecintoControllerTest` | 11 |
+| `ReservaServiceRolTest` | 8 |
 | `ReservasMsApplicationTests` | 1 |
 
 Las pruebas de servicio validan las reglas de negocio con repositorios simulados; las de controlador verifican rutas, códigos HTTP y el formato de error. Para las pruebas se usa H2 en memoria (`src/test/resources/application.properties`).
@@ -133,7 +139,7 @@ Las pruebas de servicio validan las reglas de negocio con repositorios simulados
 ```
 
 ### Cobertura
-Medida con IntelliJ (*Run All Tests with Coverage*):
+Medida con IntelliJ (*Run All Tests with Coverage*). La tabla es de la versión anterior (66 pruebas); hay que volver a medirla después de agregar los roles:
 
 | Paquete | Líneas | Ramas |
 |---|---|---|
