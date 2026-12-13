@@ -17,6 +17,8 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 
 ## Funcionalidades implementadas
 - Registro e inicio de sesión de usuarios, con formularios validados (íconos y mensajes de error).
+- **4 roles de usuario** con permisos distintos (ver tabla de roles).
+- **Recuperación de contraseña** con palabra secreta y **edición de perfil** (nombre y clave).
 - Lista y detalle de recintos deportivos, con el clima actual obtenido de una **API externa** (Open-Meteo).
 - Solicitud de reserva con validaciones: fecha no pasada, capacidad máxima y **choque de horarios** (validado por el microservicio).
 - "Mis reservas" con estado (pendiente, aprobada, rechazada) y opción de **cancelar** solicitudes pendientes.
@@ -24,13 +26,13 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución).
 - Agregar reserva aprobada al **calendario** del dispositivo (recurso nativo).
 - **Microservicio propio** (Spring Boot) que guarda y administra las reservas, consumido desde la app con Retrofit.
-- Persistencia local con **Room (SQLite)** para usuarios y recintos.
+- Persistencia local con **Room (SQLite)** solo para las cuentas de usuario; recintos y reservas viven en el microservicio.
 - Animaciones: transiciones entre pantallas, mensajes de error animados, tarjetas animadas y cambio animado de color de estado.
 
 ## Arquitectura
 Patrón **MVVM**:
-- `model/`: entidades Room (Usuario, Recinto, Reserva).
-- `data/`: DAOs, base de datos, `Repository` (Room), `ClimaRepository` (API externa) y `ReservaRemoteRepository` (microservicio de reservas).
+- `model/`: `Usuario` (entidad Room), `Rol` (enum con los permisos de cada rol), `Recinto` y `Reserva` (datos que vienen del microservicio).
+- `data/`: `UsuarioDao`, base de datos, `Repository` (Room), `ClimaRepository` (API externa), `ReservaRemoteRepository` y `RecintoRemoteRepository` (microservicio).
 - `network/`: Retrofit (`RetrofitClient`, `ClimaApi`, `ReservaApi`) y los DTO de las respuestas.
 - `viewmodel/`: AuthViewModel, ReservaViewModel, RecintoViewModel, ClimaViewModel (estado con StateFlow).
 - `ui/screens` y `ui/components`: pantallas y componentes con Jetpack Compose y Material 3.
@@ -54,7 +56,19 @@ Backend: Spring Boot, Spring Data JPA, H2. Pruebas: JUnit y MockK.
 
 La app se conecta al microservicio en `http://10.0.2.2:8080/` (dirección del computador vista desde el emulador). Con un teléfono físico, cambiar `BASE_URL_MS` en `network/RetrofitClient.kt` por la IP del computador en la misma red WiFi.
 
-**Usuario administrador de prueba:** `admin@em.cl` / `Admin123`
+### Roles y usuarios de prueba
+| Rol | Qué puede hacer | Usuario de prueba |
+|---|---|---|
+| Administrador | Aprueba o rechaza solicitudes y administra los recintos | `admin@em.cl` / `Admin123` |
+| Encargado de rama | Reserva hasta la capacidad del recinto y ve la agenda completa | `rama@em.cl` / `Rama1234` |
+| Alumno | Reserva para hasta 20 personas | `alumno@em.cl` / `Alumno123` |
+| Externo (exalumnos y organizaciones) | Reserva para hasta 10 personas | `externo@em.cl` / `Externo123` |
+
+La palabra secreta de los usuarios de prueba es `escuela`. Al registrarse se puede elegir Alumno, Encargado de rama o Externo; el administrador no se puede elegir.
+
+### Almacenamiento local y externo
+- **Local (Room):** cuentas de usuario, rol, palabra secreta y ruta de la foto de perfil. Son datos personales del dispositivo y la sesión.
+- **Externo (microservicio con H2):** recintos y reservas, porque los comparten todos los usuarios y el administrador.
 
 ## Pruebas unitarias
 - App: `./gradlew :app:testDebugUnitTest` (clima y `ReservaRemoteRepository`, con MockK).
