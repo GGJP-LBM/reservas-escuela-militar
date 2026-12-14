@@ -92,7 +92,11 @@ fun EditarPerfilScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Button(onClick = authVm::guardarPerfil, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = authVm::guardarPerfil,
+                enabled = !estado.cargando,   // deshabilitado mientras el backend responde
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("Guardar cambios")
             }
         }

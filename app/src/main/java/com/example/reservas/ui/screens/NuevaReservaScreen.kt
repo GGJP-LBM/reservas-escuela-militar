@@ -168,9 +168,16 @@ fun NuevaReservaScreen(
                     val u = usuario
                     if (u != null) reservaVm.guardar(u, recinto)
                 },
+                enabled = !estado.guardando,   // deshabilitado mientras el microservicio responde
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (editando) "Guardar cambios" else "Enviar solicitud")
+                Text(
+                    when {
+                        estado.guardando -> "Enviando..."
+                        editando -> "Guardar cambios"
+                        else -> "Enviar solicitud"
+                    }
+                )
             }
         }
     }

@@ -132,8 +132,13 @@ fun LoginScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Button(onClick = authVm::ingresar, modifier = Modifier.fillMaxWidth()) {
-                Text("Ingresar")
+            // Mientras el backend responde el botón queda deshabilitado (evita enviar dos veces)
+            Button(
+                onClick = authVm::ingresar,
+                enabled = !estado.cargando,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (estado.cargando) "Ingresando..." else "Ingresar")
             }
             if (huellaDisponible && correoHuella != null) {
                 Spacer(Modifier.height(8.dp))

@@ -99,7 +99,11 @@ fun RecuperarClaveScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Button(onClick = authVm::recuperarClave, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = authVm::recuperarClave,
+                enabled = !estado.cargando,   // deshabilitado mientras el backend responde
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("Cambiar clave")
             }
         }
