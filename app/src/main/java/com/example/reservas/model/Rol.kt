@@ -1,60 +1,63 @@
-// Roles de usuario de la app. Cada rol tiene permisos distintos.
-// Las reglas de cada rol están aquí en un solo lugar, así las pantallas y los ViewModel
-// solo preguntan "¿este rol puede...?" y no repiten ifs por todos lados.
 package com.example.reservas.model
 
-enum class Rol(
+// Clase base: define lo que todo rol tiene. Cada rol hereda de ella.
+sealed class Rol(
+    val name: String, // texto que se guarda en Room
     val etiqueta: String,
-    val descripcion: String,
-    // Máximo de personas por reserva. null = puede usar toda la capacidad del recinto
-    val maxPersonas: Int?,
-    val puedeResolverSolicitudes: Boolean,
-    val puedeGestionarRecintos: Boolean,
-    val puedeVerAgenda: Boolean
+    val descripcion: String
 ) {
-    ADMINISTRADOR(
-        etiqueta = "Administrador",
-        descripcion = "Aprueba o rechaza solicitudes y administra los recintos",
-        maxPersonas = null,
-        puedeResolverSolicitudes = true,
-        puedeGestionarRecintos = true,
-        puedeVerAgenda = true
-    ),
-    ENCARGADO_RAMA(
-        etiqueta = "Encargado de rama",
-        descripcion = "Reserva hasta la capacidad máxima y ve la agenda de todos los recintos",
-        maxPersonas = null,
-        puedeResolverSolicitudes = false,
-        puedeGestionarRecintos = false,
-        puedeVerAgenda = true
-    ),
-    ALUMNO(
-        etiqueta = "Alumno",
-        descripcion = "Reserva recintos para hasta 20 personas",
-        maxPersonas = 20,
-        puedeResolverSolicitudes = false,
-        puedeGestionarRecintos = false,
-        puedeVerAgenda = false
-    ),
-    EXTERNO(
-        etiqueta = "Externo",
-        descripcion = "Exalumnos y organizaciones externas: hasta 10 personas por reserva",
-        maxPersonas = 10,
-        puedeResolverSolicitudes = false,
-        puedeGestionarRecintos = false,
-        puedeVerAgenda = false
-    );
+    // Por defecto un rol no tiene permisos especiales
+    open val maxPersonas: Int? = null
+    open val puedeResolverSolicitudes: Boolean = false
+    open val puedeGestionarRecintos: Boolean = false
+    open val puedeVerAgenda: Boolean = false
 
-    // Cuántas personas puede llevar este rol a un recinto de cierta capacidad
-    fun limitePersonas(capacidadRecinto: Int): Int =
-        maxPersonas?.let { minOf(it, capacidadRecinto) } ?: capacidadRecinto
+    // Polimorfismo: las clases hijas pueden cambiar este cálculo
+    open fun limitePersonas(capacidadRecinto: Int): Int = capacidadRecinto
+
+    // Herencia en dos niveles: roles que tienen un tope de personas
+    abstract class RolConLimite(
+        name: String,
+        etiqueta: String,
+        descripcion: String,
+        private val tope: Int
+    ) : Rol(name, etiqueta, descripcion) {
+        override val maxPersonas: Int? get() = tope
+        override fun limitePersonas(capacidadRecinto: Int): Int = minOf(tope, capacidadRecinto)
+    }
+
+    object ADMINISTRADOR : Rol(
+        "ADMINISTRADOR", "Administrador",
+        "Aprueba o rechaza solicitudes y administra los recintos"
+    ) {
+        override val puedeResolverSolicitudes = true
+        override val puedeGestionarRecintos = true
+        override val puedeVerAgenda = true
+    }
+
+    object ENCARGADO_RAMA : Rol(
+        "ENCARGADO_RAMA", "Encargado de rama",
+        "Reserva hasta la capacidad máxima y ve la agenda de todos los recintos"
+    ) {
+        override val puedeVerAgenda = true
+    }
+
+    object ALUMNO : RolConLimite(
+        "ALUMNO", "Alumno",
+        "Reserva recintos para hasta 20 personas", 20
+    )
+
+    object EXTERNO : RolConLimite(
+        "EXTERNO", "Externo",
+        "Exalumnos y organizaciones externas: hasta 10 personas por reserva", 10
+    )
 
     companion object {
-        // Roles que un usuario puede elegir al registrarse (el administrador no se elige)
-        val registrables = listOf(ALUMNO, ENCARGADO_RAMA, EXTERNO)
+        val entries: List<Rol> by lazy { listOf(ADMINISTRADOR, ENCARGADO_RAMA, ALUMNO, EXTERNO) }
 
-        // Convierte el texto guardado en Room al enum. Si viene algo raro, se trata como ALUMNO
-        fun desde(nombre: String?): Rol =
-            entries.firstOrNull { it.name == nombre } ?: ALUMNO
+        // El administrador no se elige al registrarse
+        val registrables: List<Rol> by lazy { listOf(ALUMNO, ENCARGADO_RAMA, EXTERNO) }
+
+        fun desde(nombre: String?): Rol = entries.firstOrNull { it.name == nombre } ?: ALUMNO
     }
 }

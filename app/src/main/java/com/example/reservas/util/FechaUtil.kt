@@ -37,5 +37,5 @@ object FechaUtil {
         }.timeInMillis
 
     // En el calendario solo se pueden elegir hoy y los días siguientes
-    fun esSeleccionable(millisUtc: Long, hoyUtc: Long = inicioDeHoyUtc()): Boolean = millisUtc >= hoyUtc
+    fun esSeleccionable(millisUtc: Long, hoyUtc: Long = inicioDeHoyUtc()): Boolean = millisUtc in hoyUtc..(hoyUtc + 60L * 86_400_000)
 }

@@ -32,7 +32,8 @@ object ValidacionesReserva {
             return "La fecha no existe"
         }
 
-        return if (date == null || date.before(hoy)) "La fecha no puede ser pasada" else null
+        return if (date == null || date.before(hoy)) "La fecha no puede ser pasada"
+            else if (date.after(Date(hoy.time + 60L * 86_400_000 + 43_200_000))) "Máximo 60 días de anticipación" else null
     }
 
     fun validarBloque(bloque: String): String? =
