@@ -148,7 +148,7 @@ Formato de error: `{"status": 400, "message": "..."}`
 |---|---|
 | 400 | Personas menor o igual a 0, o más que la capacidad del recinto |
 | 400 | Bloque horario no válido |
-| 400 | Fecha mal formada (se exige `dd/MM/yyyy` estricto) o fecha pasada |
+| 400 | Fecha mal formada (se exige `dd/MM/yyyy` estricto), fecha pasada o con más de 60 días de anticipación |
 | 404 | Reserva inexistente |
 | 404 | Recinto inexistente al crear o modificar |
 | 409 | Choque con una reserva `APROBADA` (mismo recinto, fecha y bloque) |

@@ -125,6 +125,9 @@ class ReservaService(
         if (fecha.isBefore(LocalDate.now())) {
             throw DatosInvalidosException("La fecha no puede ser pasada")
         }
+        if (fecha.isAfter(LocalDate.now().plusDays(60))) {
+            throw DatosInvalidosException("Máximo 60 días de anticipación")
+        }
         val hayChoque = repository
             .findByRecintoIdAndFechaAndBloque(r.recintoId, r.fecha, r.bloque)
             .any { it.id != r.id && it.estado == EstadoReserva.APROBADA }
