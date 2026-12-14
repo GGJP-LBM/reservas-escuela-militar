@@ -19,7 +19,6 @@ Thumbs.db
 *.log
 captures/
 
-# Firma del APK: el almacén de claves y sus contraseñas NUNCA se suben al repositorio
-*.jks
+# Firma del APK: el Encargo pide dejar el .jks y su configuración (keystore.properties) en el repositorio,
+# por eso NO se ignoran *.jks ni keystore.properties. Solo se ignoran los .keystore sueltos.
 *.keystore
-keystore.properties

@@ -84,6 +84,22 @@ class ReservaServiceTest {
     }
 
     @Test
+    fun `crear con mas de 60 dias de anticipacion responde 400`() {
+        val muyLejos = LocalDate.now().plusDays(61).format(fmt)
+        val e = assertThrows<ResponseStatusException> { service.crear(reserva(fecha = muyLejos)) }
+        assertEquals(400, status(e))
+        assertEquals("Máximo 60 días de anticipación", e.reason)
+    }
+
+    @Test
+    fun `crear a exactamente 60 dias de anticipacion se acepta`() {
+        sinChoques()
+        every { repository.save(any()) } answers { firstArg() }
+        val enElLimite = LocalDate.now().plusDays(60).format(fmt)
+        assertEquals(enElLimite, service.crear(reserva(fecha = enElLimite)).fecha)
+    }
+
+    @Test
     fun `crear con choque contra reserva aprobada responde 409`() {
         every { repository.findByRecintoIdAndFechaAndBloque(any(), any(), any()) } returns
             listOf(reserva(id = 5, estado = EstadoReserva.APROBADA))
