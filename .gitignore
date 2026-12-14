@@ -18,3 +18,8 @@ Thumbs.db
 # Registros y capturas del emulador
 *.log
 captures/
+
+# Firma del APK: el almacén de claves y sus contraseñas NUNCA se suben al repositorio
+*.jks
+*.keystore
+keystore.properties

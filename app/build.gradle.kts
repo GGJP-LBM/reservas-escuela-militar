@@ -1,9 +1,31 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    // Cobertura de pruebas unitarias (viene incluido en Gradle, no agrega dependencias a la app)
+    jacoco
 }
+
+// ---------- Firma del APK ----------
+// Las contraseñas ya NO se escriben en este archivo. Se leen de keystore.properties (ignorado por Git)
+// o, si no existe, de variables de entorno. Ver keystore.properties.example y el README.
+val archivoFirma = rootProject.file("keystore.properties")
+val propiedadesFirma = Properties().apply {
+    if (archivoFirma.exists()) archivoFirma.inputStream().use { load(it) }
+}
+
+fun datoFirma(propiedad: String, variableEntorno: String): String? =
+    propiedadesFirma.getProperty(propiedad)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(variableEntorno)?.takeIf { it.isNotBlank() }
+
+val rutaAlmacen = datoFirma("storeFile", "RESERVAS_STORE_FILE")
+val claveAlmacen = datoFirma("storePassword", "RESERVAS_STORE_PASSWORD")
+val aliasLlave = datoFirma("keyAlias", "RESERVAS_KEY_ALIAS")
+val claveLlave = datoFirma("keyPassword", "RESERVAS_KEY_PASSWORD")
+val firmaConfigurada = rutaAlmacen != null && claveAlmacen != null && aliasLlave != null && claveLlave != null
 
 android {
     namespace = "com.example.reservas"
@@ -18,18 +40,22 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("reservas.jks")
-            storePassword = "reservas123"
-            keyAlias = "reservas"
-            keyPassword = "reservas123"
+        // Solo se crea si están los cuatro datos de firma. Sin ellos el proyecto igual compila en Debug
+        // y assembleRelease genera un APK SIN firmar (app-release-unsigned.apk).
+        if (firmaConfigurada) {
+            create("release") {
+                storeFile = rootProject.file(rutaAlmacen!!)
+                storePassword = claveAlmacen
+                keyAlias = aliasLlave
+                keyPassword = claveLlave
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
@@ -41,6 +67,76 @@ android {
     }
     buildFeatures {
         compose = true
+        // Genera BuildConfig.DEBUG (RetrofitClient lo usa para registrar peticiones solo en depuración)
+        buildConfig = true
+    }
+    testOptions {
+        unitTests {
+            // Las clases de Android (por ejemplo SQLiteException) no fallan con "not mocked" en las pruebas unitarias
+            isReturnDefaultValues = true
+        }
+    }
+}
+
+// ---------- Cobertura con JaCoCo ----------
+// ./gradlew :app:jacocoTestReport        -> informe en app/build/reports/jacoco/jacocoTestReport/html/index.html
+// ./gradlew :app:jacocoVerificarCobertura -> falla si la cobertura de líneas de la lógica es menor al 80 %
+//
+// Se mide la LÓGICA de la app (model, data, network, viewmodel y util). Se excluye solo lo que no puede
+// ejecutarse en una prueba unitaria porque necesita un teléfono o emulador:
+val excluidosDeCobertura = listOf(
+    // Clases generadas por Android, Compose y Room
+    "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+    "**/ComposableSingletons*", "**/*_Impl*",
+    // Interfaz Compose, navegación y puntos de entrada de Android (se revisan manualmente en el emulador)
+    "**/ui/**", "**/navigation/**", "**/MainActivity*", "**/ReservasApp*",
+    // Clases que solo envuelven APIs del sistema: constructor de Room e Intent del calendario
+    "**/data/AppDatabase*", "**/util/CalendarioKt*"
+)
+
+val clasesParaCobertura = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    exclude(excluidosDeCobertura)
+}
+val datosDeEjecucion = fileTree(layout.buildDirectory) {
+    include("jacoco/testDebugUnitTest.exec")
+    include("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
+}
+
+tasks.withType<Test>().configureEach {
+    extensions.configure(JacocoTaskExtension::class) {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    group = "verification"
+    description = "Informe de cobertura de las pruebas unitarias (variante debug)"
+    dependsOn("testDebugUnitTest")
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+    }
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(clasesParaCobertura)
+    executionData.setFrom(datosDeEjecucion)
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoVerificarCobertura") {
+    group = "verification"
+    description = "Falla si la cobertura de líneas de la lógica es menor al 80 %"
+    dependsOn("jacocoTestReport")
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(clasesParaCobertura)
+    executionData.setFrom(datosDeEjecucion)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.80".toBigDecimal()
+            }
+        }
     }
 }
 
