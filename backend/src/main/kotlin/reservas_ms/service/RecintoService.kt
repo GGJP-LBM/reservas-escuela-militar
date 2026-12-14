@@ -1,8 +1,9 @@
 package reservas_ms.service
 
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
-import org.springframework.web.server.ResponseStatusException
+import reservas_ms.excepcion.ConflictoException
+import reservas_ms.excepcion.DatosInvalidosException
+import reservas_ms.excepcion.NoEncontradoException
 import reservas_ms.model.Recinto
 import reservas_ms.repository.RecintoRepository
 
@@ -13,13 +14,13 @@ class RecintoService(private val repository: RecintoRepository) {
 
     fun obtener(id: Long): Recinto =
         repository.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Recinto $id no encontrado")
+            NoEncontradoException("Recinto $id no encontrado")
         }
 
     fun crear(recinto: Recinto): Recinto {
         validar(recinto)
         if (repository.existsByNombreIgnoreCase(recinto.nombre.trim())) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un recinto con ese nombre")
+            throw ConflictoException("Ya existe un recinto con ese nombre")
         }
         recinto.id = 0
         recinto.nombre = recinto.nombre.trim()
@@ -31,7 +32,7 @@ class RecintoService(private val repository: RecintoRepository) {
         val existente = obtener(id)
         validar(datos)
         if (repository.existsByNombreIgnoreCaseAndIdNot(datos.nombre.trim(), id)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un recinto con ese nombre")
+            throw ConflictoException("Ya existe un recinto con ese nombre")
         }
         existente.nombre = datos.nombre.trim()
         existente.tipo = datos.tipo.trim()
@@ -46,13 +47,13 @@ class RecintoService(private val repository: RecintoRepository) {
 
     private fun validar(r: Recinto) {
         if (r.nombre.isBlank()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre es obligatorio")
+            throw DatosInvalidosException("El nombre es obligatorio")
         }
         if (r.tipo.isBlank()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "El tipo es obligatorio")
+            throw DatosInvalidosException("El tipo es obligatorio")
         }
         if (r.capacidad <= 0) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "La capacidad debe ser mayor a 0")
+            throw DatosInvalidosException("La capacidad debe ser mayor a 0")
         }
     }
 }

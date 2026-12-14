@@ -4,6 +4,8 @@ plugins {
 	id("org.springframework.boot") version "4.2.0"
 	id("io.spring.dependency-management") version "1.1.7"
 	kotlin("plugin.jpa") version "2.4.21"
+	// Cobertura de pruebas (viene incluido en Gradle, no agrega dependencias a la aplicación)
+	jacoco
 }
 
 group = "cl.duoc"
@@ -43,4 +45,15 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// Después de las pruebas se genera siempre el informe de cobertura
+	finalizedBy(tasks.jacocoTestReport)
+}
+
+// Informe de cobertura: ./gradlew test  ->  build/reports/jacoco/test/html/index.html
+tasks.jacocoTestReport {
+	dependsOn(tasks.test)
+	reports {
+		html.required.set(true)
+		xml.required.set(true)
+	}
 }
