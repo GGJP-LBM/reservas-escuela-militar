@@ -1,7 +1,9 @@
 // RESPONSABLE: Luis Romero
 // MODEL: datos de la app.
-// - Usuario es la única tabla de Room (almacenamiento LOCAL): las cuentas viven en el teléfono.
-// - Recinto y Reserva ya NO son tablas de Room: vienen del microservicio (almacenamiento EXTERNO)
+// - Usuario es la única tabla de Room (almacenamiento LOCAL). Desde la versión 3 de la base ya NO guarda
+//   la clave ni la palabra secreta: las cuentas y sus credenciales viven en el backend (solo como hash).
+//   Room guarda una copia del perfil de quien inició sesión en este teléfono y la ruta de su foto.
+// - Recinto y Reserva no son tablas de Room: vienen del microservicio (almacenamiento EXTERNO)
 //   y aquí son solo las clases que usan las pantallas.
 package com.example.reservas.model
 
@@ -10,13 +12,12 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "usuarios")
 data class Usuario(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    // El id lo asigna el backend, por eso aquí no es autogenerado
+    @PrimaryKey val id: Int,
     val nombre: String,
     val correo: String,
-    val clave: String,
     val rol: String = Rol.ALUMNO.name,      // se guarda el nombre del enum Rol
-    val palabraSecreta: String = "",         // se usa para recuperar la clave
-    val fotoPath: String? = null
+    val fotoPath: String? = null             // la foto de perfil solo existe en este teléfono
 )
 
 // Rol del usuario como enum (en Room se guarda como texto)
