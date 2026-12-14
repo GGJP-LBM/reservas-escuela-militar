@@ -16,20 +16,21 @@ Con alta demanda semanal, se necesita ordenar las solicitudes y evitar choques d
 Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar o rechazar solicitudes.
 
 ## Funcionalidades implementadas
-- Registro e inicio de sesión de usuarios, con formularios validados (íconos y mensajes de error).
+- Registro e inicio de sesión de usuarios, con formularios validados (íconos y mensajes de error). Las cuentas viven en el backend: la clave se guarda solo como hash y cada sesión usa un token.
 - **4 roles de usuario** con permisos distintos (ver tabla de roles).
 - **Recuperación de contraseña** con palabra secreta y **edición de perfil** (nombre y clave).
 - Lista y detalle de recintos deportivos, con el clima actual obtenido de una **API externa** (Open-Meteo).
 - Solicitud de reserva con validaciones: fecha no pasada, capacidad máxima y **choque de horarios** (validado por el microservicio).
 - "Mis reservas" con estado (pendiente, aprobada, rechazada) y opción de **cancelar** solicitudes pendientes.
 - Panel de administrador para aprobar o rechazar solicitudes, con el nombre y rol de quien pidió cada reserva.
+- **Autorización en el servidor:** el backend comprueba la sesión y el rol en cada operación (aprobar, rechazar, eliminar, gestionar recintos). Ocultar un botón en la app no es la protección.
 - **Gestión de recintos** para el administrador: crear, editar y eliminar recintos en el microservicio (POST, PUT y DELETE).
 - **Editar una reserva pendiente** (PUT) y **agenda de solo lectura** para el encargado de rama.
 - Límite de personas por rol, validado en la app y en el microservicio.
 - Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución).
 - Agregar reserva aprobada al **calendario** del dispositivo (recurso nativo).
-- **Microservicio propio** (Spring Boot) que guarda y administra las reservas, consumido desde la app con Retrofit.
-- Persistencia local con **Room (SQLite)** solo para las cuentas de usuario; recintos y reservas viven en el microservicio.
+- **Backend propio** (Spring Boot) que guarda y administra cuentas, recintos y reservas, consumido desde la app con Retrofit.
+- Persistencia local con **Room (SQLite)** para la copia del perfil y la foto, con migración entre versiones (sin borrar datos); el token de sesión se guarda cifrado con el Android Keystore.
 - Animaciones: transiciones entre pantallas, mensajes de error animados, tarjetas animadas y cambio animado de color de estado.
 - **Identidad visual propia:** logo e ícono de la app (escudo con calendario, diseñados por el equipo como vectores en `res/drawable`), ilustración de cancha en el detalle del recinto e imagen por tipo de deporte en cada tarjeta.
 - Fecha elegida con **calendario (DatePicker)**, sin días pasados.
@@ -37,15 +38,27 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 
 ## Arquitectura
 Patrón **MVVM**:
-- `model/`: `Usuario` (entidad Room), `Rol` (enum con los permisos de cada rol), `Recinto` y `Reserva` (datos que vienen del microservicio).
-- `data/`: `UsuarioDao`, base de datos, `Repository` (Room), `ClimaRepository` (API externa), `ReservaRemoteRepository` y `RecintoRemoteRepository` (microservicio).
-- `network/`: Retrofit (`RetrofitClient`, `ClimaApi`, `ReservaApi`) y los DTO de las respuestas.
+- `model/`: `Usuario` (entidad Room, sin clave), `Rol` (enum con los permisos de cada rol), `Recinto` y `Reserva` (datos que vienen del backend).
+- `data/`: `UsuarioDao`, `AppDatabase`, `Migraciones` y `Repository` (Room); `AlmacenSesion` (token cifrado); `RepositorioRemoto` (clase base) y sus tres subclases `AuthRemoteRepository`, `ReservaRemoteRepository` y `RecintoRemoteRepository` (backend); `AuthRepository` (coordina backend, Room y token); `ClimaRepository` (API externa).
+- `network/`: Retrofit (`RetrofitClient`, `AuthApi`, `ReservaApi`, `RecintoApi`, `ClimaApi`), `SesionActiva` (token en memoria) y los DTO.
 - `viewmodel/`: AuthViewModel, ReservaViewModel, RecintoViewModel, GestionRecintosViewModel, ClimaViewModel (estado con StateFlow) y las validaciones (`ValidacionesUsuario`, `ValidacionesReserva`, `ValidacionesRecinto`), separadas de la UI para poder probarlas.
 - `ui/screens` y `ui/components`: pantallas y componentes con Jetpack Compose y Material 3.
-- `navigation/`: Navigation Compose.
-- `util/`: acceso al calendario.
+- `navigation/`: Navigation Compose. Las rutas de administración comprueban el rol al entrar.
+- `util/`: calendario, huella dactilar y fechas.
 
-Flujo de una reserva: pantalla → `ReservaViewModel` → `ReservaRemoteRepository` → `ReservaApi` (Retrofit) → microservicio (`ReservaController` → `ReservaService` → base de datos H2).
+Flujo de una reserva: pantalla → `ReservaViewModel` → `ReservaRemoteRepository` → `ReservaApi` (Retrofit, con el token de la sesión) → backend (`ReservaController` comprueba sesión y permisos → `ReservaService` → base de datos H2).
+
+### Programación orientada a objetos
+- **Herencia en la app:** `RepositorioRemoto` concentra la traducción de errores de red a `Result`; lo heredan los tres repositorios remotos.
+- **Interfaz y polimorfismo en la app:** `AlmacenSesion` es la interfaz del almacén del token; `AlmacenSesionCifrado` es la implementación real y en las pruebas se reemplaza por un doble.
+- **Herencia y polimorfismo en el backend:** `PoliticaReserva` (clase abstracta) con una subclase por rol, y la jerarquía `ErrorNegocio` (400, 401, 403, 404 y 409). Detalle en `backend/README.md`.
+
+### Seguridad
+- La app **no guarda claves**. Registro, login, recuperación y cambio de clave se resuelven en el backend, que guarda solo el hash (PBKDF2 con sal).
+- Al iniciar sesión el backend entrega un token; la app lo envía en `Authorization: Bearer <token>` solo a su backend (nunca a Open-Meteo) y lo guarda cifrado con AES-GCM usando una llave del Android Keystore.
+- La huella dactilar no reemplaza la clave: reabre la sesión guardada y el backend confirma que el token sigue vigente.
+- El registro de peticiones en Logcat solo existe en la versión de depuración, sin cuerpos y con la cabecera de autorización oculta.
+- Limitaciones conocidas: el backend de desarrollo usa HTTP sin cifrar (`10.0.2.2`), y no hay límite de intentos de login.
 
 ## Tecnologías
 Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, StateFlow, Coil, Retrofit, OkHttp, Gson.
@@ -60,7 +73,7 @@ Backend: Spring Boot, Spring Data JPA, H2. Pruebas: JUnit y MockK.
 5. Crear un emulador o conectar un teléfono Android.
 6. Presionar **Run**.
 
-La app se conecta al microservicio en `http://10.0.2.2:8080/` (dirección del computador vista desde el emulador). Con un teléfono físico, cambiar `BASE_URL_MS` en `network/RetrofitClient.kt` por la IP del computador en la misma red WiFi.
+La app necesita el backend encendido también para registrarse e iniciar sesión. Se conecta en `http://10.0.2.2:8080/` (dirección del computador vista desde el emulador). Con un teléfono físico, cambiar `BASE_URL_MS` en `network/RetrofitClient.kt` por la IP del computador en la misma red WiFi.
 
 ### Roles y usuarios de prueba
 | Rol | Qué puede hacer | Usuario de prueba |
@@ -70,19 +83,50 @@ La app se conecta al microservicio en `http://10.0.2.2:8080/` (dirección del co
 | Alumno | Reserva para hasta 20 personas | `alumno@em.cl` / `Alumno123` |
 | Externo (exalumnos y organizaciones) | Reserva para hasta 10 personas | `externo@em.cl` / `Externo123` |
 
-La palabra secreta de los usuarios de prueba es `escuela`. Al registrarse se puede elegir Alumno, Encargado de rama o Externo; el administrador no se puede elegir.
+Son cuentas de demostración que crea el backend al arrancar con la base vacía (`DatosIniciales`). La palabra secreta de los usuarios de prueba es `escuela`. Al registrarse se puede elegir Alumno, Encargado de rama o Externo; el administrador no se puede elegir.
 
 ### Almacenamiento local y externo
-- **Local (Room):** cuentas de usuario, rol, palabra secreta y ruta de la foto de perfil. Son datos personales del dispositivo y la sesión.
-- **Externo (microservicio con H2):** recintos y reservas, porque los comparten todos los usuarios y el administrador.
+- **Local (Room):** copia del perfil de quien inició sesión en el teléfono (nombre, correo y rol) y ruta de la foto de perfil, que solo existe en ese dispositivo. **Local (SharedPreferences):** token de sesión cifrado y correo de la cuenta con huella activada.
+- **Externo (backend con H2):** cuentas y credenciales (hash), recintos y reservas, porque los comparten todos los usuarios y porque el servidor debe poder comprobar quién hace cada operación.
 
-## Pruebas unitarias
-- App: `./gradlew :app:testDebugUnitTest` (clima y `ReservaRemoteRepository`, con MockK).
-- Microservicio: `cd backend` y `./gradlew test` (servicio y controlador).
+La base Room está en la versión 3. La migración 2 → 3 elimina las columnas de clave y palabra secreta y conserva nombre, correo, rol y foto. Las cuentas creadas con versiones anteriores de la app existían solo en el teléfono: deben registrarse de nuevo (con el mismo correo recuperan su foto).
+
+## Pruebas unitarias y cobertura
+App (JUnit 4, MockK y coroutines-test):
+
+```bash
+./gradlew :app:testDebugUnitTest          # ejecuta las pruebas
+./gradlew :app:jacocoTestReport           # pruebas + informe de cobertura
+./gradlew :app:jacocoVerificarCobertura   # falla si la cobertura de líneas es menor al 80 %
+```
+Informe: `app/build/reports/jacoco/jacocoTestReport/html/index.html`.
+
+La cobertura se mide sobre la lógica (`model`, `data`, `network`, `viewmodel`, `util`). Se excluye lo que no puede ejecutarse sin teléfono o emulador: pantallas Compose, navegación, `MainActivity`, `ReservasApp`, el constructor de Room y el Intent del calendario (lista exacta en `app/build.gradle.kts`).
+
+Backend (JUnit 5 y MockK): `cd backend` y `./gradlew test`. Informe: `backend/build/reports/jacoco/test/html/index.html`.
+
+> Cobertura medida con JaCoCo el 14/12/2026. App: 89,3 % de líneas (896 de 1003). Backend: 98,3 % de líneas (451 de 459).
 
 ## APK firmado
-La firma está configurada en `app/build.gradle.kts` (bloque `signingConfigs`, usado por `buildTypes → release`).
-Para generarlo: `./gradlew assembleRelease`. El resultado queda en `app/build/outputs/apk/release/app-release.apk`.
+Las contraseñas de firma **no** están en el repositorio. `app/build.gradle.kts` las lee de `keystore.properties` (ignorado por Git) o de variables de entorno.
+
+1. Crear un almacén de claves propio, fuera de la carpeta `app/`:
+   ```bash
+   mkdir -p firma
+   keytool -genkeypair -v -keystore firma/reservas-release.jks -alias reservas -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Copiar `keystore.properties.example` como `keystore.properties` y completar los cuatro valores.
+   Alternativa sin archivo: variables `RESERVAS_STORE_FILE`, `RESERVAS_STORE_PASSWORD`, `RESERVAS_KEY_ALIAS` y `RESERVAS_KEY_PASSWORD`.
+3. Generar: `./gradlew :app:assembleRelease`. Resultado: `app/build/outputs/apk/release/app-release.apk`.
+4. Verificar la firma (herramienta del SDK de Android):
+   ```bash
+   "$ANDROID_HOME"/build-tools/<versión>/apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+   ```
+   Debe decir `Verifies` y mostrar el certificado del almacén nuevo.
+
+Sin `keystore.properties` ni variables, `assembleRelease` genera `app-release-unsigned.apk` (sin firmar).
+
+> El almacén anterior (`app/reservas.jks`) y su contraseña estuvieron publicados en el repositorio: esa llave se considera comprometida y no debe volver a usarse. `*.jks` y `keystore.properties` están en `.gitignore`.
 
 ## Organización del equipo
 - Control de versiones: GitHub (ramas por funcionalidad y pull requests).
@@ -95,7 +139,7 @@ Para generarlo: `./gradlew assembleRelease`. El resultado queda en `app/build/ou
 | Bastián Henríquez | Navegación, pantallas de recintos, cámara, calendario y animaciones |
 
 ## Microservicio (backend)
-Código en la carpeta `backend/` (Spring Boot, Kotlin, H2).
+Código en la carpeta `backend/` (Spring Boot, Kotlin, H2). Incluye cuentas, sesiones y autorización por rol.
 Levantar: `cd backend` y `./gradlew bootRun` (puerto 8080).
 Base URL desde el emulador: `http://10.0.2.2:8080/`
 Detalle de endpoints en `backend/README.md`.
