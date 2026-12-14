@@ -28,6 +28,8 @@ class ValidacionesReservaTest {
         assertEquals("La fecha no puede ser pasada", ValidacionesReserva.validarFecha("14/12/2026", hoy))
         assertNull(ValidacionesReserva.validarFecha("15/12/2026", hoy))
         assertNull(ValidacionesReserva.validarFecha("20/01/2027", hoy))
+        assertNull(ValidacionesReserva.validarFecha("13/02/2027", hoy))
+        assertEquals("Máximo 60 días de anticipación", ValidacionesReserva.validarFecha("14/02/2027", hoy))
     }
 
     @Test
