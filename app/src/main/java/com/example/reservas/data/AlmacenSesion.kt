@@ -12,6 +12,7 @@ import android.security.keystore.KeyProperties
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -59,6 +60,9 @@ class AlmacenSesionCifrado(
         return try {
             val iv = Base64.getDecoder().decode(partes[0])
             val cifrado = Base64.getDecoder().decode(partes[1])
+            // Un valor válido trae un vector de 12 bytes y, como mínimo, los 16 bytes de la etiqueta GCM.
+            // Si no calza, el dato está dañado: se descarta sin intentar descifrarlo.
+            if (iv.size != BYTES_IV || cifrado.size < BITS_ETIQUETA / 8) return null
             val cifrador = Cipher.getInstance(TRANSFORMACION)
             cifrador.init(Cipher.DECRYPT_MODE, obtenerLlave(), GCMParameterSpec(BITS_ETIQUETA, iv))
             String(cifrador.doFinal(cifrado), Charsets.UTF_8)
@@ -69,6 +73,9 @@ class AlmacenSesionCifrado(
             null
         } catch (e: IllegalArgumentException) {
             // Base64 dañado
+            null
+        } catch (e: ProviderException) {
+            // Algunas versiones de Java lanzan este error (y no GeneralSecurityException) con datos dañados
             null
         }
     }
@@ -83,6 +90,7 @@ class AlmacenSesionCifrado(
         const val TRANSFORMACION = "AES/GCM/NoPadding"
         const val SEPARADOR = ":"
         const val BITS_ETIQUETA = 128
+        const val BYTES_IV = 12
     }
 }
 
