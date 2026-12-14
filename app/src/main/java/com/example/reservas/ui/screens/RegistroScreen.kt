@@ -120,7 +120,11 @@ fun RegistroScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            Button(onClick = authVm::registrar, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = authVm::registrar,
+                enabled = !estado.cargando,   // deshabilitado mientras el backend responde
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("Crear cuenta")
             }
         }

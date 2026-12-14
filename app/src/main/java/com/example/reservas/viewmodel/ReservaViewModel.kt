@@ -35,13 +35,19 @@ data class NuevaReservaState(
     val errorMotivo: String? = null,
     val errorPersonas: String? = null,
     val errorGeneral: String? = null,
+    val guardando: Boolean = false,        // true mientras el microservicio procesa el envío
     val guardada: Boolean = false
 )
 
-class ReservaViewModel(app: Application) : AndroidViewModel(app) {
+class ReservaViewModel(
+    app: Application,
+    // Las reservas viven en el microservicio, no en Room.
+    // El repository se recibe por constructor para reemplazarlo por un mock en las pruebas unitarias.
+    private val remoto: ReservaRemoteRepository
+) : AndroidViewModel(app) {
 
-    // Las reservas viven en el microservicio, no en Room
-    private val remoto = ReservaRemoteRepository()
+    // Constructor que usa la app real (lo encuentra viewModel() en las pantallas)
+    constructor(app: Application) : this(app, ReservaRemoteRepository())
 
     // Bloques horarios disponibles para reservar
     val bloques = listOf(
@@ -63,16 +69,23 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // true mientras se espera la lista del servidor (las pantallas muestran un indicador de carga)
+    private val _cargando = MutableStateFlow(false)
+    val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
+
     init { refrescar() }
 
-    // GET /api/reservas
+    // GET /api/reservas. El backend devuelve todas al administrador y al encargado de rama,
+    // y solo las propias al alumno y al externo.
     fun refrescar() {
+        _cargando.value = true
         viewModelScope.launch {
             remoto.listar()
                 .onSuccess { lista ->
                     _todas.value = lista.map { dto -> dto.aReserva() }.sortedByDescending { r -> r.id }
                 }
                 .onFailure { e -> _error.value = e.message }
+            _cargando.value = false
         }
     }
 
@@ -119,6 +132,7 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Guardar (POST si es nueva, PUT si se está editando) ----------
     fun guardar(usuario: Usuario, recinto: Recinto) {
         val actual = _estado.value
+        if (actual.guardando) return   // evita enviar dos veces si se toca el botón rápido
         val rol = usuario.rolActual()
         val errorFecha = ValidacionesReserva.validarFecha(actual.fecha)
         val errorBloque = ValidacionesReserva.validarBloque(actual.bloque)
@@ -137,6 +151,8 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        // usuarioId, usuarioNombre y rolUsuario se envían por compatibilidad con el contrato JSON,
+        // pero el backend los reemplaza por los de la sesión (no confía en lo que mande la app)
         val dto = ReservaDto(
             usuarioId = usuario.id.toLong(),
             recintoId = recinto.id.toLong(),
@@ -149,6 +165,7 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
             rolUsuario = rol.name
         )
         val editandoId = actual.editandoId
+        _estado.update { it.copy(guardando = true, errorGeneral = null) }
 
         viewModelScope.launch {
             // El choque de horarios y el límite por rol también los valida el microservicio (409 / 400)
@@ -157,10 +174,10 @@ class ReservaViewModel(app: Application) : AndroidViewModel(app) {
 
             resultado
                 .onSuccess {
-                    _estado.update { s -> s.copy(guardada = true) }
+                    _estado.update { s -> s.copy(guardando = false, guardada = true) }
                     refrescar()
                 }
-                .onFailure { e -> _estado.update { s -> s.copy(errorGeneral = e.message) } }
+                .onFailure { e -> _estado.update { s -> s.copy(guardando = false, errorGeneral = e.message) } }
         }
     }
 

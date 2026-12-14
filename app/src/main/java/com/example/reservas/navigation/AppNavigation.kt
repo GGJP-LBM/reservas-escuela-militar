@@ -7,11 +7,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.reservas.model.Rol
+import com.example.reservas.model.rolActual
 import com.example.reservas.ui.screens.AdminScreen
 import com.example.reservas.ui.screens.DetalleRecintoScreen
 import com.example.reservas.ui.screens.EditarPerfilScreen
@@ -123,17 +128,25 @@ fun AppNavigation(authVm: AuthViewModel) {
             )
         }
 
+        // Las tres rutas administrativas comprueban el rol al entrar (no basta con ocultar el botón del menú).
+        // La protección real de los datos la hace el backend, que responde 403 si el rol no corresponde.
         composable("admin") {
-            AdminScreen(onVolver = { nav.popBackStack() })
+            SoloConPermiso(authVm, permitido = { it.puedeResolverSolicitudes }, alDenegar = { nav.popBackStack() }) {
+                AdminScreen(onVolver = { nav.popBackStack() })
+            }
         }
 
         // Agenda de solo lectura (encargado de rama): reutiliza la pantalla del administrador sin botones
         composable("agenda") {
-            AdminScreen(onVolver = { nav.popBackStack() }, soloLectura = true)
+            SoloConPermiso(authVm, permitido = { it.puedeVerAgenda }, alDenegar = { nav.popBackStack() }) {
+                AdminScreen(onVolver = { nav.popBackStack() }, soloLectura = true)
+            }
         }
 
         composable("gestionRecintos") {
-            GestionRecintosScreen(onVolver = { nav.popBackStack() })
+            SoloConPermiso(authVm, permitido = { it.puedeGestionarRecintos }, alDenegar = { nav.popBackStack() }) {
+                GestionRecintosScreen(onVolver = { nav.popBackStack() })
+            }
         }
 
         composable("perfil") {
@@ -147,5 +160,23 @@ fun AppNavigation(authVm: AuthViewModel) {
         composable("editarPerfil") {
             EditarPerfilScreen(authVm = authVm, onVolver = { nav.popBackStack() })
         }
+    }
+}
+
+// Dibuja el contenido solo si el rol del usuario conectado tiene el permiso pedido.
+// Si no lo tiene (o no hay sesión), vuelve a la pantalla anterior sin mostrar nada.
+@Composable
+private fun SoloConPermiso(
+    authVm: AuthViewModel,
+    permitido: (Rol) -> Boolean,
+    alDenegar: () -> Unit,
+    contenido: @Composable () -> Unit
+) {
+    val usuario by authVm.usuarioActual.collectAsState()
+    val autorizado = usuario?.rolActual()?.let(permitido) == true
+    if (autorizado) {
+        contenido()
+    } else {
+        LaunchedEffect(Unit) { alDenegar() }
     }
 }
