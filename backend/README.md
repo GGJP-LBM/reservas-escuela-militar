@@ -195,11 +195,11 @@ curl -i -X PATCH http://localhost:8080/api/reservas/1/aprobar
 > La fecha del ejemplo debe ser igual o posterior a hoy; si no, responde 400.
 
 ## Pruebas unitarias
-141 pruebas con JUnit 5 y MockK, distribuidas así:
+143 pruebas con JUnit 5 y MockK, distribuidas así:
 
 | Archivo | Pruebas | Qué cubre |
 |---|---|---|
-| `ReservaServiceTest` | 26 | Reglas de reservas, choques de horario y capacidad |
+| `ReservaServiceTest` | 28 | Reglas de reservas, choques de horario, capacidad y límite de 60 días |
 | `ReservaServiceRolTest` | 8 | Límite de personas por rol |
 | `RecintoServiceTest` | 13 | Reglas de recintos |
 | `RecintoServiceNombreDuplicadoTest` | 3 | Nombre único |
@@ -221,9 +221,9 @@ Las pruebas de servicio validan las reglas de negocio con repositorios simulados
 ### Cobertura
 `./gradlew test` genera además el informe de JaCoCo en `build/reports/jacoco/test/html/index.html` (y `jacocoTestReport.xml` en `build/reports/jacoco/test/`).
 
-Cobertura medida con JaCoCo después de ejecutar `./gradlew test` (141 pruebas, todas correctas):
+Cobertura medida con JaCoCo después de ejecutar `./gradlew test` (143 pruebas, todas correctas):
 
-> Cobertura de líneas: 98 % · Cobertura de ramas: 93 % · Fecha de medición: 14-12-2026
+> Cobertura de líneas: 98,5 % (452 de 459) · Cobertura de ramas: 93,7 % (133 de 142) · Fecha de medición: 14-12-2026
 
 ## Flujo de trabajo
 Ramas por funcionalidad y Pull Requests hacia `main`. Planificación en Trello: https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105

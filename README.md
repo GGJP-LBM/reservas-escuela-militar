@@ -38,7 +38,7 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 
 ## Arquitectura
 Patrón **MVVM**:
-- `model/`: `Usuario` (entidad Room, sin clave), `Rol` (enum con los permisos de cada rol), `Recinto` y `Reserva` (datos que vienen del backend).
+- `model/`: `Usuario` (entidad Room, sin clave), `Rol` (sealed class: cada rol hereda de ella y define sus permisos), `Recinto` y `Reserva` (datos que vienen del backend).
 - `data/`: `UsuarioDao`, `AppDatabase`, `Migraciones` y `Repository` (Room); `AlmacenSesion` (token cifrado); `RepositorioRemoto` (clase base) y sus tres subclases `AuthRemoteRepository`, `ReservaRemoteRepository` y `RecintoRemoteRepository` (backend); `AuthRepository` (coordina backend, Room y token); `ClimaRepository` (API externa).
 - `network/`: Retrofit (`RetrofitClient`, `AuthApi`, `ReservaApi`, `RecintoApi`, `ClimaApi`), `SesionActiva` (token en memoria) y los DTO.
 - `viewmodel/`: AuthViewModel, ReservaViewModel, RecintoViewModel, GestionRecintosViewModel, ClimaViewModel (estado con StateFlow) y las validaciones (`ValidacionesUsuario`, `ValidacionesReserva`, `ValidacionesRecinto`), separadas de la UI para poder probarlas.
@@ -49,7 +49,8 @@ Patrón **MVVM**:
 Flujo de una reserva: pantalla → `ReservaViewModel` → `ReservaRemoteRepository` → `ReservaApi` (Retrofit, con el token de la sesión) → backend (`ReservaController` comprueba sesión y permisos → `ReservaService` → base de datos H2).
 
 ### Programación orientada a objetos
-- **Herencia en la app:** `RepositorioRemoto` concentra la traducción de errores de red a `Result`; lo heredan los tres repositorios remotos.
+- **Herencia y polimorfismo en los roles:** `Rol` es una sealed class; `RolConLimite` agrega el tope de personas y lo heredan `ALUMNO` y `EXTERNO`.
+- **Herencia en los repositorios:** `RepositorioRemoto` concentra la traducción de errores de red a `Result`; lo heredan los tres repositorios remotos.
 - **Interfaz y polimorfismo en la app:** `AlmacenSesion` es la interfaz del almacén del token; `AlmacenSesionCifrado` es la implementación real y en las pruebas se reemplaza por un doble.
 - **Herencia y polimorfismo en el backend:** `PoliticaReserva` (clase abstracta) con una subclase por rol, y la jerarquía `ErrorNegocio` (400, 401, 403, 404 y 409). Detalle en `backend/README.md`.
 
@@ -105,28 +106,30 @@ La cobertura se mide sobre la lógica (`model`, `data`, `network`, `viewmodel`, 
 
 Backend (JUnit 5 y MockK): `cd backend` y `./gradlew test`. Informe: `backend/build/reports/jacoco/test/html/index.html`.
 
-> Cobertura medida con JaCoCo el 14/12/2026. App: 89,3 % de líneas (896 de 1003). Backend: 98,3 % de líneas (451 de 459).
+> Cobertura medida con JaCoCo el 14/12/2026. App: 89,3 % de líneas (898 de 1006). Backend: 98,5 % de líneas (452 de 459).
 
 ## APK firmado
-Las contraseñas de firma **no** están en el repositorio. `app/build.gradle.kts` las lee de `keystore.properties` (ignorado por Git) o de variables de entorno.
+- **APK firmado:** `apk/app-release.apk`
+- **Almacén de claves (.jks):** `firma/reservas-release.jks` (alias `reservas`)
+- **Configuración de la firma:** `keystore.properties` en la raíz del proyecto (ruta del .jks, alias y contraseñas). `app/build.gradle.kts` lo lee en el bloque `signingConfigs`, que usa `buildTypes → release`.
 
-1. Crear un almacén de claves propio, fuera de la carpeta `app/`:
+> El `.jks` y `keystore.properties` están en el repositorio porque el Encargo pide dejar el APK firmado y su configuración funcional. Es una llave creada solo para este proyecto académico: en un proyecto real nunca se sube a GitHub.
+
+Para generarlo de nuevo:
+1. Crear el almacén (solo si no existe `firma/reservas-release.jks`):
    ```bash
    mkdir -p firma
    keytool -genkeypair -v -keystore firma/reservas-release.jks -alias reservas -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Copiar `keystore.properties.example` como `keystore.properties` y completar los cuatro valores.
-   Alternativa sin archivo: variables `RESERVAS_STORE_FILE`, `RESERVAS_STORE_PASSWORD`, `RESERVAS_KEY_ALIAS` y `RESERVAS_KEY_PASSWORD`.
+2. Revisar que `keystore.properties` tenga `storeFile=firma/reservas-release.jks`, el alias `reservas` y las contraseñas. La plantilla es `keystore.properties.example`.
 3. Generar: `./gradlew :app:assembleRelease`. Resultado: `app/build/outputs/apk/release/app-release.apk`.
 4. Verificar la firma (herramienta del SDK de Android):
    ```bash
    "$ANDROID_HOME"/build-tools/<versión>/apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
    ```
-   Debe decir `Verifies` y mostrar el certificado del almacén nuevo.
+   Debe decir `Verifies` y mostrar el certificado del almacén.
 
-Sin `keystore.properties` ni variables, `assembleRelease` genera `app-release-unsigned.apk` (sin firmar).
-
-> El almacén anterior (`app/reservas.jks`) y su contraseña estuvieron publicados en el repositorio: esa llave se considera comprometida y no debe volver a usarse. `*.jks` y `keystore.properties` están en `.gitignore`.
+> El almacén anterior (`app/reservas.jks`) y su contraseña estuvieron publicados en el repositorio y ya no se usan: el APK actual está firmado con `firma/reservas-release.jks`.
 
 ## Organización del equipo
 - Control de versiones: GitHub (ramas por funcionalidad y pull requests).
@@ -138,8 +141,36 @@ Sin `keystore.properties` ni variables, `assembleRelease` genera `app-release-un
 | Martín Valdés | Reservas, validaciones, choque de horarios, panel de administrador y lógica del microservicio |
 | Bastián Henríquez | Navegación, pantallas de recintos, cámara, calendario y animaciones |
 
+## Evidencia de trabajo colaborativo
+- Commits por persona (gráfico de GitHub): https://github.com/GGJP-LBM/reservas-escuela-militar/graphs/contributors
+- Ramas por funcionalidad y Pull Requests: https://github.com/GGJP-LBM/reservas-escuela-militar/pulls?q=is%3Apr
+- Conteo por persona desde la terminal: `git shortlog -sn --no-merges`
+- Tablero de tareas en Trello (enlace arriba).
+
 ## Microservicio (backend)
 Código en la carpeta `backend/` (Spring Boot, Kotlin, H2). Incluye cuentas, sesiones y autorización por rol.
 Levantar: `cd backend` y `./gradlew bootRun` (puerto 8080).
 Base URL desde el emulador: `http://10.0.2.2:8080/`
-Detalle de endpoints en `backend/README.md`.
+Detalle completo (parámetros, JSON y códigos de respuesta) en `backend/README.md`.
+
+### Endpoints usados
+**Propios (backend, `http://10.0.2.2:8080`)**
+
+| Método | Ruta | Uso |
+|---|---|---|
+| POST | `/api/auth/registro` | Crear cuenta |
+| POST | `/api/auth/login` | Iniciar sesión (devuelve el token) |
+| POST | `/api/auth/recuperar` | Recuperar la clave con la palabra secreta |
+| GET / PUT | `/api/auth/perfil` | Consultar y modificar el perfil |
+| POST | `/api/auth/logout` | Cerrar la sesión |
+| GET | `/api/recintos`, `/api/recintos/{id}` | Listar y consultar recintos |
+| POST / PUT / DELETE | `/api/recintos`, `/api/recintos/{id}` | Crear, editar y eliminar recintos (administrador) |
+| GET | `/api/reservas`, `/api/reservas/{id}`, `/api/reservas/usuario/{usuarioId}` | Consultar reservas |
+| POST / PUT / DELETE | `/api/reservas`, `/api/reservas/{id}` | Crear, editar y eliminar reservas |
+| PATCH | `/api/reservas/{id}/aprobar`, `/api/reservas/{id}/rechazar` | Aprobar o rechazar (administrador) |
+
+**Externo (API pública Open-Meteo, sin clave)**
+
+| Método | URL | Uso |
+|---|---|---|
+| GET | `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&current=..` | Clima actual del recinto, consumido con Retrofit (`ClimaApi`) |
