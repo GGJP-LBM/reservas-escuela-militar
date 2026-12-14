@@ -1,15 +1,18 @@
 package reservas_ms.service
 
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
-import org.springframework.web.server.ResponseStatusException
+import reservas_ms.excepcion.ConflictoException
+import reservas_ms.excepcion.DatosInvalidosException
+import reservas_ms.excepcion.NoEncontradoException
 import reservas_ms.model.EstadoReserva
+import reservas_ms.model.PoliticaReserva
 import reservas_ms.model.Reserva
 import reservas_ms.model.RolUsuario
 import reservas_ms.repository.RecintoRepository
 import reservas_ms.repository.ReservaRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 
 @Service
@@ -27,7 +30,7 @@ class ReservaService(
 
     fun obtener(id: Long): Reserva =
         repository.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva $id no encontrada")
+            NoEncontradoException("Reserva $id no encontrada")
         }
 
     fun listarPorUsuario(usuarioId: Long): List<Reserva> =
@@ -45,8 +48,7 @@ class ReservaService(
         val existente = obtener(id)
         // Una reserva ya aprobada o rechazada no se puede cambiar
         if (existente.estado != EstadoReserva.PENDIENTE) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT, "Solo se pueden modificar reservas pendientes"
+            throw ConflictoException("Solo se pueden modificar reservas pendientes"
             )
         }
         datos.id = id
@@ -76,8 +78,7 @@ class ReservaService(
     private fun cambiarEstado(id: Long, nuevo: EstadoReserva): Reserva {
         val reserva = obtener(id)
         if (reserva.estado != EstadoReserva.PENDIENTE) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT, "Solo se pueden resolver reservas pendientes"
+            throw ConflictoException("Solo se pueden resolver reservas pendientes"
             )
         }
         if (nuevo == EstadoReserva.APROBADA) validarHorario(reserva)
@@ -87,57 +88,51 @@ class ReservaService(
 
     private fun validarRecinto(r: Reserva) {
         val recinto = recintoRepository.findById(r.recintoId).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Recinto ${r.recintoId} no encontrado")
+            NoEncontradoException("Recinto ${r.recintoId} no encontrado")
         }
         if (r.personas <= 0) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Las personas deben ser mayor a 0")
+            throw DatosInvalidosException("Las personas deben ser mayor a 0")
         }
         if (r.personas > recinto.capacidad) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Máximo ${recinto.capacidad} personas en este recinto"
-            )
+            throw DatosInvalidosException("Máximo ${recinto.capacidad} personas en este recinto")
         }
-        validarRol(r)
+        validarRol(r, recinto.capacidad)
     }
 
-    // Cada rol tiene un máximo de personas por reserva (alumno 20, externo 10).
+    // Cada rol tiene su política de reserva (alumno máximo 20 personas, externo máximo 10).
+    // Aquí no se pregunta qué rol es: se le pide a la política que valide la cantidad (polimorfismo).
     // Si la solicitud no trae rol (reservas antiguas), no se aplica este límite.
-    private fun validarRol(r: Reserva) {
+    private fun validarRol(r: Reserva, capacidadRecinto: Int) {
         val texto = r.rolUsuario ?: return
         val rol = RolUsuario.entries.firstOrNull { it.name == texto }
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol de usuario no válido")
-        val maximo = rol.maxPersonas ?: return
-        if (r.personas > maximo) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Como ${rol.etiqueta} puedes reservar para máximo $maximo personas"
-            )
+            ?: throw DatosInvalidosException("Rol de usuario no válido")
+        PoliticaReserva.para(rol).errorDeCantidad(r.personas, capacidadRecinto)?.let { mensaje ->
+            throw DatosInvalidosException(mensaje)
         }
     }
 
     private fun validarHorario(r: Reserva) {
         if (r.bloque !in bloquesValidos) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Bloque horario no válido")
+            throw DatosInvalidosException("Bloque horario no válido")
         }
         val formato = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT)
         val fecha = try {
             LocalDate.parse(r.fecha, formato)
-        } catch (e: Exception) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Fecha inválida, usa dd/MM/yyyy")
+        } catch (e: DateTimeParseException) {
+            throw DatosInvalidosException("Fecha inválida, usa dd/MM/yyyy")
         }
         if (fecha.isBefore(LocalDate.now())) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha no puede ser pasada")
+            throw DatosInvalidosException("La fecha no puede ser pasada")
         }
         if (fecha.isAfter(LocalDate.now().plusDays(60))) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Máximo 60 días de anticipación")
+            throw DatosInvalidosException("Máximo 60 días de anticipación")
         }
         val hayChoque = repository
             .findByRecintoIdAndFechaAndBloque(r.recintoId, r.fecha, r.bloque)
             .any { it.id != r.id && it.estado == EstadoReserva.APROBADA }
         if (hayChoque) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT, "Ese recinto ya está reservado en esa fecha y bloque"
+            throw ConflictoException("Ese recinto ya está reservado en esa fecha y bloque"
             )
         }
     }

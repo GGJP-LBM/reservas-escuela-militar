@@ -1,13 +1,16 @@
 // RESPONSABLE: Luis Romero
 // ViewModel de usuarios: registro (con rol), login, recuperar clave, editar perfil, sesión actual y foto.
 // Las validaciones están en ValidacionesUsuario (lógica separada), NO en las pantallas.
+// Las credenciales se comprueban en el backend a través de AuthRepository: este ViewModel nunca
+// compara claves ni las guarda, solo las envía una vez y recibe un Result.
 package com.example.reservas.viewmodel
 
 import android.app.Application
-import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.reservas.ReservasApp
+import com.example.reservas.data.AuthRepository
+import com.example.reservas.data.ErrorServidor
 import com.example.reservas.model.Rol
 import com.example.reservas.model.Usuario
 import com.example.reservas.util.PreferenciasHuella
@@ -29,7 +32,8 @@ data class RegistroState(
     val errorClave: String? = null,
     val errorPalabra: String? = null,
     val errorGeneral: String? = null,
-    val registrado: Boolean = false
+    val registrado: Boolean = false,
+    val cargando: Boolean = false   // true mientras se espera la respuesta del backend
 )
 
 // Estado de la pantalla de login
@@ -38,7 +42,8 @@ data class LoginState(
     val clave: String = "",
     val errorCorreo: String? = null,
     val errorClave: String? = null,
-    val errorGeneral: String? = null
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false   // true mientras se espera la respuesta del backend
 )
 
 // Estado de la pantalla "Recuperar clave"
@@ -52,7 +57,8 @@ data class RecuperarState(
     val errorClave: String? = null,
     val errorConfirmacion: String? = null,
     val errorGeneral: String? = null,
-    val listo: Boolean = false
+    val listo: Boolean = false,
+    val cargando: Boolean = false   // true mientras se espera la respuesta del backend
 )
 
 // Estado de la pantalla "Editar perfil"
@@ -64,12 +70,19 @@ data class EditarPerfilState(
     val errorClaveActual: String? = null,
     val errorNuevaClave: String? = null,
     val errorGeneral: String? = null,
-    val guardado: Boolean = false
+    val guardado: Boolean = false,
+    val cargando: Boolean = false   // true mientras se espera la respuesta del backend
 )
 
-class AuthViewModel(app: Application) : AndroidViewModel(app) {
+class AuthViewModel(
+    app: Application,
+    // Se reciben por constructor para poder reemplazarlos por mocks en las pruebas unitarias
+    private val repo: AuthRepository,
+    private val prefsHuella: PreferenciasHuella
+) : AndroidViewModel(app) {
 
-    private val repo = (app as ReservasApp).repository
+    // Constructor que usa la app real (lo encuentra viewModel() en MainActivity)
+    constructor(app: Application) : this(app, (app as ReservasApp).authRepository, PreferenciasHuella(app))
 
     private val _usuarioActual = MutableStateFlow<Usuario?>(null)
     val usuarioActual: StateFlow<Usuario?> = _usuarioActual.asStateFlow()
@@ -87,11 +100,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     val editar: StateFlow<EditarPerfilState> = _editar.asStateFlow()
 
     // Huella dactilar: correo de la cuenta que activó la huella en este teléfono (null = nadie)
-    private val prefsHuella = PreferenciasHuella(app)
     private val _correoHuella = MutableStateFlow(prefsHuella.correoGuardado())
     val correoHuella: StateFlow<String?> = _correoHuella.asStateFlow()
 
-    private val mensajeErrorBd = "No se pudo acceder a la base de datos del teléfono"
+    private val mensajeErrorGenerico = "No se pudo completar la operación. Inténtalo de nuevo"
 
     // ---------- Registro ----------
     fun onNombreChange(valor: String) = _registro.update { it.copy(nombre = valor, errorNombre = null) }
@@ -106,6 +118,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun registrar() {
         val actual = _registro.value
+        if (actual.cargando) return   // evita enviar dos veces si se toca el botón rápido
         val errorNombre = ValidacionesUsuario.validarNombre(actual.nombre)
         val errorCorreo = ValidacionesUsuario.validarCorreo(actual.correo)
         val errorClave = ValidacionesUsuario.validarClave(actual.clave)
@@ -123,26 +136,27 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        _registro.update { it.copy(cargando = true, errorGeneral = null) }
         viewModelScope.launch {
-            try {
-                // Regla de negocio: no puede haber dos usuarios con el mismo correo
-                if (repo.buscarUsuarioPorCorreo(actual.correo.trim()) != null) {
-                    _registro.update { it.copy(errorCorreo = "Este correo ya está registrado") }
-                    return@launch
+            repo.registrar(
+                nombre = actual.nombre.trim(),
+                correo = actual.correo.trim(),
+                clave = actual.clave,
+                palabraSecreta = actual.palabraSecreta.trim(),
+                rol = actual.rol
+            )
+                .onSuccess {
+                    // La clave no se deja en memoria después de enviarla
+                    _registro.update { it.copy(cargando = false, clave = "", palabraSecreta = "", registrado = true) }
                 }
-                repo.registrarUsuario(
-                    Usuario(
-                        nombre = actual.nombre.trim(),
-                        correo = actual.correo.trim(),
-                        clave = actual.clave,
-                        rol = actual.rol.name,
-                        palabraSecreta = actual.palabraSecreta.trim()
-                    )
-                )
-                _registro.update { it.copy(registrado = true) }
-            } catch (e: SQLiteException) {
-                _registro.update { it.copy(errorGeneral = mensajeErrorBd) }
-            }
+                .onFailure { e ->
+                    // Regla de negocio del backend: no puede haber dos cuentas con el mismo correo (409)
+                    if (e is ErrorServidor && e.codigo == 409) {
+                        _registro.update { it.copy(cargando = false, errorCorreo = e.message) }
+                    } else {
+                        _registro.update { it.copy(cargando = false, errorGeneral = e.message ?: mensajeErrorGenerico) }
+                    }
+                }
         }
     }
 
@@ -155,6 +169,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun ingresar() {
         val actual = _login.value
+        if (actual.cargando) return
         val errorCorreo = if (actual.correo.isBlank()) "Ingresa tu correo" else null
         val errorClave = if (actual.clave.isBlank()) "Ingresa tu clave" else null
 
@@ -163,23 +178,32 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        _login.update { it.copy(cargando = true, errorGeneral = null) }
         viewModelScope.launch {
-            try {
-                val usuario = repo.login(actual.correo.trim(), actual.clave)
-                if (usuario == null) {
-                    _login.update { it.copy(errorGeneral = "Correo o clave incorrectos") }
-                } else {
+            repo.iniciarSesion(actual.correo.trim(), actual.clave)
+                .onSuccess { usuario ->
+                    // Si la huella estaba activada para OTRA cuenta, se desactiva: la sesión guardada
+                    // en el teléfono ahora es de quien acaba de entrar con su clave
+                    val correoConHuella = _correoHuella.value
+                    if (correoConHuella != null && !correoConHuella.equals(usuario.correo, ignoreCase = true)) {
+                        desactivarHuella()
+                    }
                     _usuarioActual.value = usuario
                     _login.value = LoginState()
                 }
-            } catch (e: SQLiteException) {
-                _login.update { it.copy(errorGeneral = mensajeErrorBd) }
-            }
+                .onFailure { e ->
+                    // Se borra la clave escrita y se muestra el mensaje ("Correo o clave incorrectos", sin conexión...)
+                    _login.update { it.copy(cargando = false, clave = "", errorGeneral = e.message ?: mensajeErrorGenerico) }
+                }
         }
     }
 
     fun cerrarSesion() {
+        val usuario = _usuarioActual.value ?: return
+        // Con la huella activada la sesión queda guardada (cifrada) para volver a entrar con la huella
+        val conservar = _correoHuella.value.equals(usuario.correo, ignoreCase = true)
         _usuarioActual.value = null
+        viewModelScope.launch { repo.cerrarSesion(conservarParaHuella = conservar) }
     }
 
     // ---------- Recuperar clave ----------
@@ -201,6 +225,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun recuperarClave() {
         val actual = _recuperar.value
+        if (actual.cargando) return
         val errorCorreo = ValidacionesUsuario.validarCorreo(actual.correo)
         val errorPalabra = if (actual.palabraSecreta.isBlank()) "Ingresa tu palabra secreta" else null
         val errorClave = ValidacionesUsuario.validarClave(actual.nuevaClave)
@@ -218,24 +243,19 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        _recuperar.update { it.copy(cargando = true, errorGeneral = null) }
         viewModelScope.launch {
-            try {
-                val usuario = repo.buscarUsuarioPorCorreo(actual.correo.trim())
-                when {
-                    usuario == null ->
-                        _recuperar.update { it.copy(errorCorreo = "No existe una cuenta con ese correo") }
-
-                    !ValidacionesUsuario.palabraCoincide(usuario.palabraSecreta, actual.palabraSecreta) ->
-                        _recuperar.update { it.copy(errorPalabra = "La palabra secreta no coincide") }
-
-                    else -> {
-                        repo.actualizarUsuario(usuario.copy(clave = actual.nuevaClave))
-                        _recuperar.update { it.copy(listo = true) }
+            // El backend compara la palabra secreta contra su hash. Por seguridad responde el mismo
+            // mensaje si el correo no existe o si la palabra no coincide.
+            repo.recuperarClave(actual.correo.trim(), actual.palabraSecreta, actual.nuevaClave)
+                .onSuccess {
+                    _recuperar.update {
+                        it.copy(cargando = false, palabraSecreta = "", nuevaClave = "", confirmacion = "", listo = true)
                     }
                 }
-            } catch (e: SQLiteException) {
-                _recuperar.update { it.copy(errorGeneral = mensajeErrorBd) }
-            }
+                .onFailure { e ->
+                    _recuperar.update { it.copy(cargando = false, errorGeneral = e.message ?: mensajeErrorGenerico) }
+                }
         }
     }
 
@@ -257,16 +277,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun guardarPerfil() {
         val usuario = _usuarioActual.value ?: return
         val actual = _editar.value
+        if (actual.cargando) return
         val cambiaClave = actual.nuevaClave.isNotBlank()
 
         val errorNombre = ValidacionesUsuario.validarNombre(actual.nombre)
-        // La clave solo se valida si el usuario quiere cambiarla
-        val errorClaveActual = when {
-            !cambiaClave -> null
-            actual.claveActual.isBlank() -> "Ingresa tu clave actual"
-            actual.claveActual != usuario.clave -> "La clave actual no es correcta"
-            else -> null
-        }
+        // La clave solo se valida si el usuario quiere cambiarla.
+        // Que la clave actual sea la correcta lo comprueba el backend (la app ya no conoce la clave).
+        val errorClaveActual = if (cambiaClave && actual.claveActual.isBlank()) "Ingresa tu clave actual" else null
         val errorNuevaClave = if (cambiaClave) ValidacionesUsuario.validarClave(actual.nuevaClave) else null
 
         if (errorNombre != null || errorClaveActual != null || errorNuevaClave != null) {
@@ -280,18 +297,26 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        val actualizado = usuario.copy(
-            nombre = actual.nombre.trim(),
-            clave = if (cambiaClave) actual.nuevaClave else usuario.clave
-        )
+        _editar.update { it.copy(cargando = true, errorGeneral = null) }
         viewModelScope.launch {
-            try {
-                repo.actualizarUsuario(actualizado)
-                _usuarioActual.value = actualizado
-                _editar.update { it.copy(guardado = true) }
-            } catch (e: SQLiteException) {
-                _editar.update { it.copy(errorGeneral = mensajeErrorBd) }
-            }
+            repo.actualizarPerfil(
+                actual = usuario,
+                nombre = actual.nombre.trim(),
+                claveActual = if (cambiaClave) actual.claveActual else null,
+                nuevaClave = if (cambiaClave) actual.nuevaClave else null
+            )
+                .onSuccess { actualizado ->
+                    _usuarioActual.value = actualizado
+                    _editar.update { it.copy(cargando = false, claveActual = "", nuevaClave = "", guardado = true) }
+                }
+                .onFailure { e ->
+                    // Al cambiar la clave, un 400 del backend significa que la clave actual no es correcta
+                    if (cambiaClave && e is ErrorServidor && e.codigo == 400) {
+                        _editar.update { it.copy(cargando = false, errorClaveActual = e.message) }
+                    } else {
+                        _editar.update { it.copy(cargando = false, errorGeneral = e.message ?: mensajeErrorGenerico) }
+                    }
+                }
         }
     }
 
@@ -308,24 +333,23 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _correoHuella.value = null
     }
 
-    // Se llama desde Login, DESPUÉS de que la huella fue reconocida: abre la sesión de la cuenta recordada.
-    // No se guarda ni se pide la clave: solo se busca el usuario por su correo en Room.
+    // Se llama desde Login, DESPUÉS de que la huella fue reconocida: reabre la sesión guardada en el teléfono.
+    // No se guarda ni se pide la clave: se usa el token cifrado y el backend confirma que sigue vigente.
     fun ingresarConHuella() {
         val correo = _correoHuella.value ?: return
+        if (_login.value.cargando) return
+        _login.update { it.copy(cargando = true, errorGeneral = null) }
         viewModelScope.launch {
-            try {
-                val usuario = repo.buscarUsuarioPorCorreo(correo)
-                if (usuario == null) {
-                    // La cuenta ya no existe: se olvida la huella y se pide la clave normal
-                    desactivarHuella()
-                    _login.update { it.copy(errorGeneral = "La cuenta de la huella ya no existe. Ingresa con tu clave") }
-                } else {
+            repo.restaurarSesion(correo)
+                .onSuccess { usuario ->
                     _usuarioActual.value = usuario
                     _login.value = LoginState()
                 }
-            } catch (e: SQLiteException) {
-                _login.update { it.copy(errorGeneral = mensajeErrorBd) }
-            }
+                .onFailure { e ->
+                    // Si la sesión guardada ya no sirve (401) se olvida la huella y se pide la clave normal
+                    if (e is ErrorServidor && e.codigo == 401) desactivarHuella()
+                    _login.update { it.copy(cargando = false, errorGeneral = e.message ?: mensajeErrorGenerico) }
+                }
         }
     }
 
@@ -335,14 +359,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Foto de perfil (la usa la pantalla de Bastián) ----------
     fun actualizarFoto(ruta: String) {
         val usuario = _usuarioActual.value ?: return
-        val actualizado = usuario.copy(fotoPath = ruta)
         viewModelScope.launch {
-            try {
-                repo.actualizarUsuario(actualizado)
-                _usuarioActual.value = actualizado
-            } catch (e: SQLiteException) {
-                // Si falla, se mantiene la foto anterior
-            }
+            // Si falla, se mantiene la foto anterior
+            repo.actualizarFoto(usuario, ruta).onSuccess { actualizado -> _usuarioActual.value = actualizado }
         }
     }
 }

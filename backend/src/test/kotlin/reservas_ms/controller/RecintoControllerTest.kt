@@ -17,20 +17,31 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.server.ResponseStatusException
+import reservas_ms.excepcion.NoAutenticadoException
 import reservas_ms.model.Recinto
+import reservas_ms.model.RolUsuario
+import reservas_ms.model.Usuario
+import reservas_ms.service.AuthService
 import reservas_ms.service.RecintoService
 
 class RecintoControllerTest {
 
     private val service = mockk<RecintoService>()
+    // AuthService falso: decide qué usuario "está conectado" en cada test
+    private val auth = mockk<AuthService>()
     private lateinit var mvc: MockMvc
+
+    private val admin = Usuario(id = 1, nombre = "Administrador", correo = "admin@em.cl", rol = RolUsuario.ADMINISTRADOR)
+    private val encargado = Usuario(id = 2, nombre = "Encargado", correo = "rama@em.cl", rol = RolUsuario.ENCARGADO_RAMA)
 
     private val json = """{"nombre":"Piscina","tipo":"Natacion","capacidad":40}"""
 
     @BeforeEach
     fun preparar() {
+        // Por defecto las pruebas corren como el administrador
+        every { auth.autenticar(any()) } returns admin
         mvc = MockMvcBuilders
-            .standaloneSetup(RecintoController(service))
+            .standaloneSetup(RecintoController(service, auth))
             .setControllerAdvice(ManejadorErrores())
             .build()
     }
@@ -154,5 +165,58 @@ class RecintoControllerTest {
         mvc.perform(delete("/api/recintos/99"))
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.message").value("Recinto 99 no encontrado"))
+    }
+
+    // ---------- Autenticación y autorización ----------
+    @Test
+    fun `GET lista es publico y no exige sesion`() {
+        every { service.listar() } returns listOf(recinto(1))
+
+        mvc.perform(get("/api/recintos"))
+            .andExpect(status().isOk)
+
+        verify(exactly = 0) { auth.autenticar(any()) }
+    }
+
+    @Test
+    fun `POST sin sesion valida responde 401 y no crea el recinto`() {
+        every { auth.autenticar(any()) } throws NoAutenticadoException()
+
+        mvc.perform(post("/api/recintos").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.status").value(401))
+
+        verify(exactly = 0) { service.crear(any()) }
+    }
+
+    @Test
+    fun `POST responde 403 si el rol no gestiona recintos`() {
+        every { auth.autenticar(any()) } returns encargado
+
+        mvc.perform(post("/api/recintos").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.status").value(403))
+
+        verify(exactly = 0) { service.crear(any()) }
+    }
+
+    @Test
+    fun `PUT responde 403 si el rol no gestiona recintos`() {
+        every { auth.autenticar(any()) } returns encargado
+
+        mvc.perform(put("/api/recintos/1").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isForbidden)
+
+        verify(exactly = 0) { service.modificar(any(), any()) }
+    }
+
+    @Test
+    fun `DELETE responde 403 si el rol no gestiona recintos`() {
+        every { auth.autenticar(any()) } returns encargado
+
+        mvc.perform(delete("/api/recintos/1"))
+            .andExpect(status().isForbidden)
+
+        verify(exactly = 0) { service.eliminar(any()) }
     }
 }
