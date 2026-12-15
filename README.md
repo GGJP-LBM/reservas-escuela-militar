@@ -145,7 +145,7 @@ Para generarlo de nuevo:
 
 ## Organización del equipo
 - Control de versiones: GitHub (ramas por funcionalidad y pull requests).
-- Planificación: Trello https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105
+- Planificación: Trello https://trello.com/b/diQTm4y4/reservas-escuela-militar-dsy1105
 
 | Integrante | Responsabilidad principal |
 |---|---|
