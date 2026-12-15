@@ -23,8 +23,12 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,12 +55,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.FiltroRecintos
 import com.example.reservas.model.Recinto
+import com.example.reservas.model.Reserva
+import com.example.reservas.model.ResumenReservas
 import com.example.reservas.model.rolActual
 import com.example.reservas.navigation.Pestana
 import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.ui.components.ImagenRecinto
 import com.example.reservas.viewmodel.AuthViewModel
+import com.example.reservas.viewmodel.FavoritosViewModel
+import com.example.reservas.viewmodel.ReservaViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
 import com.example.reservas.viewmodel.RecintosUiState
 
@@ -71,7 +79,9 @@ fun RecintosScreen(
     onGestionRecintos: () -> Unit,
     onAgenda: () -> Unit,
     onSalir: () -> Unit,
-    recintoVm: RecintoViewModel = viewModel()
+    recintoVm: RecintoViewModel = viewModel(),
+    reservaVm: ReservaViewModel = viewModel(),
+    favoritosVm: FavoritosViewModel = viewModel()
 ) {
     val recintos by recintoVm.recintos.collectAsState()
     val estado by recintoVm.estado.collectAsState()
@@ -82,12 +92,28 @@ fun RecintosScreen(
     var busqueda by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     val categorias = remember(recintos) { FiltroRecintos.categorias(recintos) }
-    val visibles = remember(recintos, categoria, busqueda) {
+    var soloFavoritos by rememberSaveable { mutableStateOf(false) }
+
+    // Favoritos del usuario conectado (se guardan en el teléfono)
+    val usuarioId = usuario?.id ?: -1
+    val favoritos by favoritosVm.favoritos.collectAsState()
+    LaunchedEffect(usuarioId) { if (usuarioId != -1) favoritosVm.cargar(usuarioId) }
+
+    val visibles = remember(recintos, categoria, busqueda, soloFavoritos, favoritos) {
         FiltroRecintos.aplicar(recintos, categoria, busqueda)
+            .filter { !soloFavoritos || it.id in favoritos }
     }
 
+    // Panel de resumen: próxima reserva aprobada y cantidades por estado
+    val flujoReservas = remember(usuarioId) { reservaVm.reservasDe(usuarioId) }
+    val misReservas by flujoReservas.collectAsState(initial = emptyList<Reserva>())
+    val resumen = remember(misReservas) { ResumenReservas.de(misReservas) }
+
     // Al volver a esta pantalla se actualiza la lista (por si el administrador cambió algún recinto)
-    LaunchedEffect(Unit) { recintoVm.refrescarEnSilencio() }
+    LaunchedEffect(Unit) {
+        recintoVm.refrescarEnSilencio()
+        reservaVm.refrescar()
+    }
 
     Scaffold(
         topBar = {
@@ -169,6 +195,10 @@ fun RecintosScreen(
                 }
 
                 RecintosUiState.Listo -> {
+                    PanelResumen(
+                        resumen = resumen,
+                        alClick = { alCambiarPestana(Pestana.MIS_RESERVAS) }
+                    )
                     OutlinedTextField(
                         value = busqueda,
                         onValueChange = { busqueda = it },
@@ -199,6 +229,16 @@ fun RecintosScreen(
                                 label = { Text("Todos") }
                             )
                         }
+                        item(key = "favoritos") {
+                            FilterChip(
+                                selected = soloFavoritos,
+                                onClick = { soloFavoritos = !soloFavoritos },
+                                label = { Text("Favoritos") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            )
+                        }
                         items(categorias, key = { it }) { nombre ->
                             FilterChip(
                                 selected = categoria == nombre,
@@ -209,7 +249,11 @@ fun RecintosScreen(
                     }
                     if (visibles.isEmpty()) {
                         Text(
-                            text = "Ningún recinto coincide con la búsqueda",
+                            text = if (soloFavoritos && favoritos.isEmpty()) {
+                                "Aún no tienes favoritos. Toca la estrella de un recinto para guardarlo."
+                            } else {
+                                "Ningún recinto coincide con la búsqueda"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(24.dp)
                         )
@@ -222,6 +266,8 @@ fun RecintosScreen(
                                 TarjetaRecinto(
                                     recinto = recinto,
                                     sinAnimaciones = sinAnimaciones,
+                                    esFavorito = recinto.id in favoritos,
+                                    alCambiarFavorito = { favoritosVm.alternar(recinto.id) },
                                     alClick = { onDetalle(recinto.id) }
                                 )
                             }
@@ -234,7 +280,13 @@ fun RecintosScreen(
 }
 
 @Composable
-private fun TarjetaRecinto(recinto: Recinto, sinAnimaciones: Boolean, alClick: () -> Unit) {
+private fun TarjetaRecinto(
+    recinto: Recinto,
+    sinAnimaciones: Boolean,
+    esFavorito: Boolean,
+    alCambiarFavorito: () -> Unit,
+    alClick: () -> Unit
+) {
     // Animación: cada tarjeta aparece con un fundido y se expande al cargarse.
     // Si el usuario pidió menos animaciones, parte ya visible y no se anima.
     val visible = remember { MutableTransitionState(sinAnimaciones).apply { targetState = true } }
@@ -267,6 +319,18 @@ private fun TarjetaRecinto(recinto: Recinto, sinAnimaciones: Boolean, alClick: (
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                // Estrella de favorito: el texto para el lector de pantalla dice qué hará el botón
+                IconButton(onClick = alCambiarFavorito) {
+                    Icon(
+                        imageVector = if (esFavorito) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = if (esFavorito) {
+                            "Quitar ${recinto.nombre} de favoritos"
+                        } else {
+                            "Agregar ${recinto.nombre} a favoritos"
+                        },
+                        tint = if (esFavorito) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 // La flecha indica que la tarjeta lleva al detalle (el lector de pantalla ya lo dice con onClickLabel)
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -274,6 +338,49 @@ private fun TarjetaRecinto(recinto: Recinto, sinAnimaciones: Boolean, alClick: (
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+// Panel del inicio: muestra la próxima reserva aprobada y cuántas hay pendientes y aprobadas.
+// Al tocarlo lleva a "Mis reservas".
+@Composable
+private fun PanelResumen(resumen: ResumenReservas, alClick: () -> Unit) {
+    val proxima = resumen.proxima
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp)
+            .clickable(onClickLabel = "Ver mis reservas") { alClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Event, contentDescription = null)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp)
+            ) {
+                Text("Tu próxima reserva", style = MaterialTheme.typography.labelLarge)
+                if (proxima != null) {
+                    Text(proxima.recintoNombre, style = MaterialTheme.typography.titleMedium)
+                    Text("${proxima.fecha} · ${proxima.bloque}", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text("No tienes reservas aprobadas próximas", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    text = "Pendientes: ${resumen.pendientes} · Aprobadas: ${resumen.aprobadas}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }

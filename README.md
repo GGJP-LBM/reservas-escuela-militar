@@ -41,6 +41,9 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Confirmación antes de cancelar** una solicitud, para evitar toques accidentales.
 - **Barra de navegación inferior** (Material 3) con Recintos, Mis reservas y Perfil.
 - **Configuración por secciones** (Apariencia, Seguridad y Cuenta), accesible desde Mi perfil.
+- **Panel de inicio** con la próxima reserva aprobada y la cantidad de pendientes y aprobadas.
+- **Recintos favoritos**, guardados en el teléfono por usuario, con filtro propio.
+- **Filtros por estado** en Mis reservas, con la cantidad de cada uno.
 - **Buscador y filtro por deporte** en la lista de recintos (la búsqueda ignora mayúsculas y tildes).
 
 ## Arquitectura
