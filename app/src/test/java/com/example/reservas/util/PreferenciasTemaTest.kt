@@ -5,11 +5,14 @@ package com.example.reservas.util
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.reservas.model.ModoTema
+import com.example.reservas.model.TamanoTexto
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -31,6 +34,45 @@ class PreferenciasTemaTest {
             editor
         }
         every { editor.apply() } just Runs
+    }
+
+    @Test
+    fun `sin nada guardado el texto es normal y las animaciones no estan reducidas`() {
+        val preferencias = PreferenciasTema(contexto)
+
+        assertEquals(TamanoTexto.NORMAL, preferencias.tamanoGuardado())
+        assertFalse(preferencias.animacionesReducidas())
+    }
+
+    @Test
+    fun `guardarTamano recuerda el tamano elegido`() {
+        val preferencias = PreferenciasTema(contexto)
+
+        preferencias.guardarTamano(TamanoTexto.GRANDE)
+
+        assertEquals(TamanoTexto.GRANDE, PreferenciasTema(contexto).tamanoGuardado())
+    }
+
+    @Test
+    fun `guardarAnimacionesReducidas recuerda la preferencia y permite volver atras`() {
+        val preferencias = PreferenciasTema(contexto)
+
+        preferencias.guardarAnimacionesReducidas(true)
+        assertTrue(preferencias.animacionesReducidas())
+
+        preferencias.guardarAnimacionesReducidas(false)
+        assertFalse(preferencias.animacionesReducidas())
+    }
+
+    @Test
+    fun `cada preferencia se guarda por separado`() {
+        val preferencias = PreferenciasTema(contexto)
+
+        preferencias.guardar(ModoTema.OSCURO)
+        preferencias.guardarTamano(TamanoTexto.MUY_GRANDE)
+
+        assertEquals(ModoTema.OSCURO, preferencias.modoGuardado())
+        assertEquals(TamanoTexto.MUY_GRANDE, preferencias.tamanoGuardado())
     }
 
     @Test

@@ -5,8 +5,11 @@ package com.example.reservas
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.navigation.AppNavigation
@@ -24,11 +27,18 @@ class MainActivity : FragmentActivity() {
             // así al cambiarlo se vuelve a dibujar toda la app al instante.
             val temaVm: TemaViewModel = viewModel()
             val modoTema by temaVm.modo.collectAsState()
+            val tamanoTexto by temaVm.tamano.collectAsState()
 
             ReservasTheme(darkTheme = modoTema.usaOscuro(isSystemInDarkTheme())) {
-                // Este ViewModel vive mientras viva la Activity, así la sesión se comparte entre pantallas
-                val authVm: AuthViewModel = viewModel()
-                AppNavigation(authVm, temaVm)
+                // Tamaño del texto: se multiplica la escala de letra del teléfono por el factor elegido.
+                // Como todos los textos usan "sp", cambian de tamaño en toda la app a la vez.
+                val densidad = LocalDensity.current
+                val densidadConTexto = Density(densidad.density, densidad.fontScale * tamanoTexto.factor)
+                CompositionLocalProvider(LocalDensity provides densidadConTexto) {
+                    // Este ViewModel vive mientras viva la Activity, así la sesión se comparte entre pantallas
+                    val authVm: AuthViewModel = viewModel()
+                    AppNavigation(authVm, temaVm)
+                }
             }
         }
     }

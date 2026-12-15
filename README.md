@@ -35,10 +35,12 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Identidad visual propia:** logo e ícono de la app (escudo con calendario, diseñados por el equipo como vectores en `res/drawable`), ilustración de cancha en el detalle del recinto e imagen por tipo de deporte en cada tarjeta.
 - Fecha elegida con **calendario (DatePicker)**, sin días pasados.
 - Estados de carga y error con botón **Reintentar** en todas las pantallas que dependen del microservicio.
-- **Tema claro, oscuro o automático**, elegible en el perfil y guardado en el teléfono.
+- **Tema claro, oscuro o automático**, elegible en Configuración > Apariencia y guardado en el teléfono.
+- **Tamaño del texto** (Normal, Grande, Muy grande) y opción de **reducir animaciones**, también en Apariencia.
 - **Accesibilidad:** estados de reserva con ícono y texto (no solo color), colores del tema con buen contraste en claro y en oscuro, títulos anunciados como encabezado y acciones con nombre para el lector de pantalla (TalkBack).
 - **Confirmación antes de cancelar** una solicitud, para evitar toques accidentales.
 - **Barra de navegación inferior** (Material 3) con Recintos, Mis reservas y Perfil.
+- **Configuración por secciones** (Apariencia, Seguridad y Cuenta), accesible desde Mi perfil.
 - **Buscador y filtro por deporte** en la lista de recintos (la búsqueda ignora mayúsculas y tildes).
 
 ## Arquitectura

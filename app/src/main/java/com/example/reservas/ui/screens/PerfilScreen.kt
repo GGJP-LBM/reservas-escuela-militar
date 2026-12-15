@@ -12,10 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,15 +23,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,25 +46,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
-import com.example.reservas.model.ModoTema
 import com.example.reservas.model.rolActual
 import com.example.reservas.navigation.Pestana
 import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
-import com.example.reservas.util.EstadoHuella
-import com.example.reservas.util.buscarActivity
-import com.example.reservas.util.estadoHuella
-import com.example.reservas.util.pedirHuella
 import com.example.reservas.viewmodel.AuthViewModel
-import com.example.reservas.viewmodel.TemaViewModel
 import java.io.File
 import java.io.FileOutputStream
 
 @Composable
 fun PerfilScreen(
     authVm: AuthViewModel,
-    temaVm: TemaViewModel,
     onEditar: () -> Unit,
+    onConfiguracion: () -> Unit,
     alCambiarPestana: (Pestana) -> Unit
 ) {
     val contexto = LocalContext.current
@@ -76,12 +66,6 @@ fun PerfilScreen(
     var mensaje by remember { mutableStateOf<String?>(null) }
     // true mientras se muestra el diálogo que confirma quitar la foto
     var confirmarQuitarFoto by remember { mutableStateOf(false) }
-    val modoTema by temaVm.modo.collectAsState()
-
-    // Huella: el interruptor solo se muestra si el teléfono tiene huella configurada
-    val correoHuella by authVm.correoHuella.collectAsState()
-    val disponibilidadHuella = remember { estadoHuella(contexto) }
-    val huellaActiva = usuario != null && correoHuella == usuario?.correo
 
     // 1) Lanzador de la cámara: devuelve la foto como Bitmap
     val camaraLauncher = rememberLauncherForActivityResult(
@@ -118,7 +102,7 @@ fun PerfilScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                // Con el selector de tema el contenido puede no caber en pantallas pequeñas: se permite desplazar
+                // En pantallas pequeñas el contenido puede no caber: se permite desplazar
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -180,65 +164,12 @@ fun PerfilScreen(
                 Text("Editar mis datos")
             }
 
-            // Tema de la app: se guarda en el teléfono y se aplica al instante en todas las pantallas
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Tema",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ModoTema.entries.forEach { modo ->
-                    FilterChip(
-                        selected = modo == modoTema,
-                        onClick = { temaVm.elegir(modo) },
-                        label = { Text(modo.etiqueta) }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            if (disponibilidadHuella == EstadoHuella.DISPONIBLE) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Fingerprint, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Entrar con huella", modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = huellaActiva,
-                        onCheckedChange = { quiereActivar ->
-                            if (quiereActivar) {
-                                // Para activarla, primero hay que demostrar que la huella es tuya
-                                val activity = contexto.buscarActivity()
-                                if (activity != null) {
-                                    pedirHuella(
-                                        activity = activity,
-                                        titulo = "Activar huella",
-                                        subtitulo = "Confirma tu huella para activarla",
-                                        alExito = {
-                                            authVm.activarHuella()
-                                            mensaje = "Huella activada"
-                                        },
-                                        alError = { mensaje = it }
-                                    )
-                                }
-                            } else {
-                                authVm.desactivarHuella()
-                                mensaje = "Huella desactivada"
-                            }
-                        }
-                    )
-                }
-            } else {
-                Text(
-                    "Para usar huella, configura una en los ajustes del teléfono",
-                    style = MaterialTheme.typography.bodySmall
-                )
+            // El tema, la huella y la cuenta están ahora en la configuración, separados por secciones
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onConfiguracion) {
+                Icon(Icons.Default.Settings, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Configuración")
             }
 
             if (mensaje != null) {

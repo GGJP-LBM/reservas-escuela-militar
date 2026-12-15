@@ -63,6 +63,8 @@ import com.example.reservas.viewmodel.RecintosUiState
 @Composable
 fun RecintosScreen(
     authVm: AuthViewModel,
+    // Preferencia de Apariencia: true = las tarjetas aparecen sin animación
+    sinAnimaciones: Boolean = false,
     onDetalle: (Int) -> Unit,
     alCambiarPestana: (Pestana) -> Unit,
     onAdmin: () -> Unit,
@@ -217,7 +219,11 @@ fun RecintosScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(visibles, key = { it.id }) { recinto ->
-                                TarjetaRecinto(recinto = recinto, alClick = { onDetalle(recinto.id) })
+                                TarjetaRecinto(
+                                    recinto = recinto,
+                                    sinAnimaciones = sinAnimaciones,
+                                    alClick = { onDetalle(recinto.id) }
+                                )
                             }
                         }
                     }
@@ -228,9 +234,10 @@ fun RecintosScreen(
 }
 
 @Composable
-private fun TarjetaRecinto(recinto: Recinto, alClick: () -> Unit) {
-    // Animación: cada tarjeta aparece con un fundido y se expande al cargarse
-    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+private fun TarjetaRecinto(recinto: Recinto, sinAnimaciones: Boolean, alClick: () -> Unit) {
+    // Animación: cada tarjeta aparece con un fundido y se expande al cargarse.
+    // Si el usuario pidió menos animaciones, parte ya visible y no se anima.
+    val visible = remember { MutableTransitionState(sinAnimaciones).apply { targetState = true } }
 
     AnimatedVisibility(
         visibleState = visible,

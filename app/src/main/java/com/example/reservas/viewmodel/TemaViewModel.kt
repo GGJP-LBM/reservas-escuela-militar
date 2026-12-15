@@ -1,10 +1,12 @@
-// ViewModel del tema visual: expone el modo elegido (claro, oscuro o automático) y lo guarda en el teléfono.
+// ViewModel de la apariencia: expone el tema, el tamaño del texto y la preferencia de animaciones,
+// y guarda cada cambio en el teléfono.
 // MainActivity lo observa para dibujar toda la app con el tema correcto.
 package com.example.reservas.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.example.reservas.model.ModoTema
+import com.example.reservas.model.TamanoTexto
 import com.example.reservas.util.PreferenciasTema
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,5 +28,23 @@ class TemaViewModel(
     fun elegir(nuevo: ModoTema) {
         prefs.guardar(nuevo)
         _modo.value = nuevo
+    }
+
+    // Tamaño del texto (accesibilidad)
+    private val _tamano = MutableStateFlow(prefs.tamanoGuardado())
+    val tamano: StateFlow<TamanoTexto> = _tamano.asStateFlow()
+
+    fun elegirTamano(nuevo: TamanoTexto) {
+        prefs.guardarTamano(nuevo)
+        _tamano.value = nuevo
+    }
+
+    // true = sin animaciones al cambiar de pantalla ni al aparecer las tarjetas
+    private val _animacionesReducidas = MutableStateFlow(prefs.animacionesReducidas())
+    val animacionesReducidas: StateFlow<Boolean> = _animacionesReducidas.asStateFlow()
+
+    fun cambiarAnimacionesReducidas(reducidas: Boolean) {
+        prefs.guardarAnimacionesReducidas(reducidas)
+        _animacionesReducidas.value = reducidas
     }
 }
