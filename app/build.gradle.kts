@@ -10,8 +10,8 @@ plugins {
 }
 
 // ---------- Firma del APK ----------
-// Las contraseñas ya NO se escriben en este archivo. Se leen de keystore.properties (ignorado por Git)
-// o, si no existe, de variables de entorno. Ver keystore.properties.example y el README.
+// Las contraseñas no se escriben en este archivo. Se leen de keystore.properties (versionado junto al .jks,
+// como pide el Encargo) o, si no existe, de variables de entorno. Ver keystore.properties.example y el README.
 val archivoFirma = rootProject.file("keystore.properties")
 val propiedadesFirma = Properties().apply {
     if (archivoFirma.exists()) archivoFirma.inputStream().use { load(it) }
