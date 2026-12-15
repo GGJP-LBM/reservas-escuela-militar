@@ -20,13 +20,13 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **4 roles de usuario** con permisos distintos (ver tabla de roles).
 - **Recuperación de contraseña** con palabra secreta y **edición de perfil** (nombre y clave).
 - Lista y detalle de recintos deportivos, con el clima actual obtenido de una **API externa** (Open-Meteo).
-- Solicitud de reserva con validaciones: fecha no pasada, capacidad máxima y **choque de horarios** (validado por el microservicio).
+- Solicitud de reserva con validaciones: fecha no pasada, capacidad máxima y **choque de horarios** (validado por el servicio de reservas del backend).
 - "Mis reservas" con estado (pendiente, aprobada, rechazada) y opción de **cancelar** solicitudes pendientes.
 - Panel de administrador para aprobar o rechazar solicitudes, con el nombre y rol de quien pidió cada reserva.
 - **Autorización en el servidor:** el backend comprueba la sesión y el rol en cada operación (aprobar, rechazar, eliminar, gestionar recintos). Ocultar un botón en la app no es la protección.
-- **Gestión de recintos** para el administrador: crear, editar y eliminar recintos en el microservicio (POST, PUT y DELETE).
+- **Gestión de recintos** para el administrador: crear, editar y eliminar recintos en el servicio de recintos del backend (POST, PUT y DELETE).
 - **Editar una reserva pendiente** (PUT) y **agenda de solo lectura** para el encargado de rama.
-- Límite de personas por rol, validado en la app y en el microservicio.
+- Límite de personas por rol, validado en la app y en el backend.
 - Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución); se puede quitar desde el perfil, con confirmación.
 - Agregar reserva aprobada al **calendario** del dispositivo (recurso nativo).
 - **Backend propio** (Spring Boot) que guarda y administra cuentas, recintos y reservas, consumido desde la app con Retrofit.
@@ -34,7 +34,7 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - Animaciones: transiciones entre pantallas, mensajes de error animados, tarjetas animadas y cambio animado de color de estado.
 - **Identidad visual propia:** logo e ícono de la app (escudo con calendario, diseñados por el equipo como vectores en `res/drawable`), ilustración de cancha en el detalle del recinto e imagen por tipo de deporte en cada tarjeta.
 - Fecha elegida con **calendario (DatePicker)**, sin días pasados.
-- Estados de carga y error con botón **Reintentar** en todas las pantallas que dependen del microservicio.
+- Estados de carga y error con botón **Reintentar** en todas las pantallas que dependen del backend.
 - **Tema claro, oscuro o automático**, elegible en Configuración > Apariencia y guardado en el teléfono.
 - **Tamaño del texto** (Normal, Grande, Muy grande) y opción de **reducir animaciones**, también en Apariencia.
 - **Accesibilidad:** estados de reserva con ícono y texto (no solo color), colores del tema con buen contraste en claro y en oscuro, títulos anunciados como encabezado y acciones con nombre para el lector de pantalla (TalkBack).
@@ -80,7 +80,7 @@ Backend: Spring Boot, Spring Data JPA, H2. Pruebas: JUnit y MockK.
 ## Cómo ejecutar
 1. Instalar Android Studio y JDK 17.
 2. Clonar el repositorio: `git clone https://github.com/GGJP-LBM/reservas-escuela-militar.git`
-3. **Levantar el microservicio primero**, en una terminal:
+3. **Levantar el backend primero**, en una terminal:
    `cd backend` y luego `gradlew.bat bootRun` (Windows) o `./gradlew bootRun` (Mac/Linux). Queda en el puerto 8080.
 4. Abrir en Android Studio el archivo `build.gradle.kts` que está fuera de la carpeta `app` y esperar la sincronización de Gradle.
 5. Crear un emulador o conectar un teléfono Android.
@@ -149,9 +149,11 @@ Para generarlo de nuevo:
 
 | Integrante | Responsabilidad principal |
 |---|---|
-| Luis Romero | Base de datos Room, Repository, creación de usuario y login. Conexión de la app con el microservicio (`ReservaRemoteRepository`, cambios en `ReservaViewModel`, cancelar solicitud) y sus pruebas unitarias |
-| Martín Valdés | Reservas, validaciones, choque de horarios, panel de administrador y lógica del microservicio |
-| Bastián Henríquez | Navegación, pantallas de recintos, cámara, calendario y animaciones |
+| Luis Romero | Base de datos Room (entidad, DAO, migración) y Repository; creación de usuario y login; sesión con token cifrado en el teléfono. Conexión de la app con el backend (`ReservaRemoteRepository`, cambios en `ReservaViewModel`, cancelar solicitud). Quitar foto de perfil. Mejoras de interfaz y accesibilidad: tema claro y oscuro, tamaño de texto, barra inferior, buscador, favoritos, configuración por secciones y paleta. APK firmado. Pruebas unitarias de esas partes |
+| Martín Valdés | Backend: servicios de cuentas (clave en hash y token de sesión), recintos y reservas; reglas por rol, validaciones y choque de horarios. Panel de administrador y gestión de recintos. Pruebas unitarias del backend |
+| Bastián Henríquez | Navegación, pantallas de recintos, cámara, calendario, huella digital, consumo de la API del clima y animaciones. Estados de carga, protección de rutas por rol y configuración de cobertura. Pruebas unitarias de esas partes |
+
+La tabla sigue el historial de commits del repositorio.
 
 ## Evidencia de trabajo colaborativo
 - Commits por persona (gráfico de GitHub): https://github.com/GGJP-LBM/reservas-escuela-militar/graphs/contributors
@@ -159,8 +161,17 @@ Para generarlo de nuevo:
 - Conteo por persona desde la terminal: `git shortlog -sn --no-merges`
 - Tablero de tareas en Trello (enlace arriba).
 
-## Microservicio (backend)
-Código en la carpeta `backend/` (Spring Boot, Kotlin, H2). Incluye cuentas, sesiones y autorización por rol.
+## Backend: tres servicios
+Código en la carpeta `backend/` (Spring Boot, Kotlin, JPA y H2). Está organizado en tres servicios, cada uno con su entidad, su repositorio, su lógica y su controlador con endpoints propios:
+
+| Servicio | Qué resuelve | Entidades | Lógica | Controlador y ruta |
+|---|---|---|---|---|
+| **Cuentas** | Registro, inicio de sesión, recuperación de clave, perfil y sesiones | `Usuario`, `Sesion` | `AuthService`, `CodificadorClaves` | `AuthController` · `/api/auth` |
+| **Recintos** | Catálogo de recintos y su administración | `Recinto` | `RecintoService` | `RecintoController` · `/api/recintos` |
+| **Reservas** | Solicitudes, reglas por rol, choque de horarios, aprobación y rechazo | `Reserva` | `ReservaService`, `PoliticaReserva` | `ReservaController` · `/api/reservas` |
+
+Los tres se ejecutan en una misma aplicación Spring Boot (puerto 8080) y comparten la base de datos H2, que se guarda en archivo (`backend/data/`). El servicio de reservas consulta a los otros dos: al de cuentas para identificar al usuario por su token, y al de recintos para validar la capacidad.
+
 Levantar: `cd backend` y `./gradlew bootRun` (puerto 8080).
 Base URL desde el emulador: `http://10.0.2.2:8080/`
 Detalle completo (parámetros, JSON y códigos de respuesta) en `backend/README.md`.
@@ -168,18 +179,18 @@ Detalle completo (parámetros, JSON y códigos de respuesta) en `backend/README.
 ### Endpoints usados
 **Propios (backend, `http://10.0.2.2:8080`)**
 
-| Método | Ruta | Uso |
-|---|---|---|
-| POST | `/api/auth/registro` | Crear cuenta |
-| POST | `/api/auth/login` | Iniciar sesión (devuelve el token) |
-| POST | `/api/auth/recuperar` | Recuperar la clave con la palabra secreta |
-| GET / PUT | `/api/auth/perfil` | Consultar y modificar el perfil |
-| POST | `/api/auth/logout` | Cerrar la sesión |
-| GET | `/api/recintos`, `/api/recintos/{id}` | Listar y consultar recintos |
-| POST / PUT / DELETE | `/api/recintos`, `/api/recintos/{id}` | Crear, editar y eliminar recintos (administrador) |
-| GET | `/api/reservas`, `/api/reservas/{id}`, `/api/reservas/usuario/{usuarioId}` | Consultar reservas |
-| POST / PUT / DELETE | `/api/reservas`, `/api/reservas/{id}` | Crear, editar y eliminar reservas |
-| PATCH | `/api/reservas/{id}/aprobar`, `/api/reservas/{id}/rechazar` | Aprobar o rechazar (administrador) |
+| Servicio | Método | Ruta | Uso |
+|---|---|---|---|
+| Cuentas | POST | `/api/auth/registro` | Crear cuenta |
+| Cuentas | POST | `/api/auth/login` | Iniciar sesión (devuelve el token) |
+| Cuentas | POST | `/api/auth/recuperar` | Recuperar la clave con la palabra secreta |
+| Cuentas | GET / PUT | `/api/auth/perfil` | Consultar y modificar el perfil |
+| Cuentas | POST | `/api/auth/logout` | Cerrar la sesión |
+| Recintos | GET | `/api/recintos`, `/api/recintos/{id}` | Listar y consultar recintos |
+| Recintos | POST / PUT / DELETE | `/api/recintos`, `/api/recintos/{id}` | Crear, editar y eliminar recintos (administrador) |
+| Reservas | GET | `/api/reservas`, `/api/reservas/{id}`, `/api/reservas/usuario/{usuarioId}` | Consultar reservas |
+| Reservas | POST / PUT / DELETE | `/api/reservas`, `/api/reservas/{id}` | Crear, editar y eliminar reservas |
+| Reservas | PATCH | `/api/reservas/{id}/aprobar`, `/api/reservas/{id}/rechazar` | Aprobar o rechazar (administrador) |
 
 **Externo (API pública Open-Meteo, sin clave)**
 
