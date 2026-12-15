@@ -226,4 +226,4 @@ Cobertura medida con JaCoCo después de ejecutar `./gradlew test` (143 pruebas, 
 > Cobertura de líneas: 98,5 % (452 de 459) · Cobertura de ramas: 93,7 % (133 de 142) · Fecha de medición: 14-12-2026
 
 ## Flujo de trabajo
-Ramas por funcionalidad y Pull Requests hacia `main`. Planificación en Trello: https://trello.com/b/WkOTTXr2/reservas-escuela-militar-dsy1105
+Ramas por funcionalidad y Pull Requests hacia `main`. Planificación en Trello: https://trello.com/b/diQTm4y4/reservas-escuela-militar-dsy1105
