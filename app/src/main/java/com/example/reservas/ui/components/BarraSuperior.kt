@@ -13,6 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,7 +25,8 @@ fun BarraSuperior(
     acciones: @Composable RowScope.() -> Unit = {}
 ) {
     TopAppBar(
-        title = { Text(titulo) },
+        // heading(): el lector de pantalla anuncia el título como encabezado y permite saltar entre pantallas
+        title = { Text(titulo, modifier = Modifier.semantics { heading() }) },
         navigationIcon = {
             if (alVolver != null) {
                 IconButton(onClick = alVolver) {

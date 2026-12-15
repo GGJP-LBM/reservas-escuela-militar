@@ -504,4 +504,44 @@ class AuthViewModelTest {
 
         assertNull(vm.usuarioActual.value?.fotoPath)
     }
+
+    @Test
+    fun `quitarFoto deja al usuario conectado sin foto`() {
+        val conFoto = alumno.copy(fotoPath = "/fotos/perfil.jpg")
+        coEvery { repo.actualizarFoto(alumno, "/fotos/perfil.jpg") } returns Result.success(conFoto)
+        coEvery { repo.actualizarFoto(conFoto, null) } returns Result.success(alumno)
+        val vm = vmConSesion()
+        vm.actualizarFoto("/fotos/perfil.jpg")
+        esperar()
+
+        vm.quitarFoto()
+        esperar()
+
+        assertNull(vm.usuarioActual.value?.fotoPath)
+    }
+
+    @Test
+    fun `quitarFoto mantiene la foto si falla la base local`() {
+        val conFoto = alumno.copy(fotoPath = "/fotos/perfil.jpg")
+        coEvery { repo.actualizarFoto(alumno, "/fotos/perfil.jpg") } returns Result.success(conFoto)
+        coEvery { repo.actualizarFoto(conFoto, null) } returns Result.failure(Exception("fallo"))
+        val vm = vmConSesion()
+        vm.actualizarFoto("/fotos/perfil.jpg")
+        esperar()
+
+        vm.quitarFoto()
+        esperar()
+
+        assertEquals("/fotos/perfil.jpg", vm.usuarioActual.value?.fotoPath)
+    }
+
+    @Test
+    fun `quitarFoto sin foto no llama al repositorio`() {
+        val vm = vmConSesion()
+
+        vm.quitarFoto()
+        esperar()
+
+        coVerify(exactly = 0) { repo.actualizarFoto(any(), any()) }
+    }
 }

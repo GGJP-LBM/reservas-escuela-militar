@@ -225,6 +225,17 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun `actualizarFoto con ruta nula deja el perfil sin foto`() = runTest {
+        val conFoto = delServidor.copy(fotoPath = "/fotos/vieja.jpg")
+
+        val resultado = repo.actualizarFoto(conFoto, null)
+
+        assertTrue(resultado.isSuccess)
+        assertNull(resultado.getOrNull()?.fotoPath)
+        coVerify(exactly = 1) { local.actualizarUsuario(conFoto.copy(fotoPath = null)) }
+    }
+
+    @Test
     fun `actualizarFoto devuelve error legible si falla la base local`() = runTest {
         coEvery { local.actualizarUsuario(any()) } throws SQLiteException("fallo")
 

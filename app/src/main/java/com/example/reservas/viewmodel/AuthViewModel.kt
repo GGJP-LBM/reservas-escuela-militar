@@ -364,4 +364,13 @@ class AuthViewModel(
             repo.actualizarFoto(usuario, ruta).onSuccess { actualizado -> _usuarioActual.value = actualizado }
         }
     }
+
+    // Deja el perfil sin foto. Si la base local falla, se mantiene la foto que había
+    fun quitarFoto() {
+        val usuario = _usuarioActual.value ?: return
+        if (usuario.fotoPath == null) return
+        viewModelScope.launch {
+            repo.actualizarFoto(usuario, null).onSuccess { actualizado -> _usuarioActual.value = actualizado }
+        }
+    }
 }

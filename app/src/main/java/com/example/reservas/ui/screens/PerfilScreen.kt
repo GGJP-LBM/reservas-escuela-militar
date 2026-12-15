@@ -8,12 +8,12 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,14 +22,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,11 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.reservas.model.rolActual
+import com.example.reservas.navigation.Pestana
+import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
-import com.example.reservas.util.EstadoHuella
-import com.example.reservas.util.buscarActivity
-import com.example.reservas.util.estadoHuella
-import com.example.reservas.util.pedirHuella
 import com.example.reservas.viewmodel.AuthViewModel
 import java.io.File
 import java.io.FileOutputStream
@@ -58,16 +58,14 @@ import java.io.FileOutputStream
 fun PerfilScreen(
     authVm: AuthViewModel,
     onEditar: () -> Unit,
-    onVolver: () -> Unit
+    onConfiguracion: () -> Unit,
+    alCambiarPestana: (Pestana) -> Unit
 ) {
     val contexto = LocalContext.current
     val usuario by authVm.usuarioActual.collectAsState()
     var mensaje by remember { mutableStateOf<String?>(null) }
-
-    // Huella: el interruptor solo se muestra si el teléfono tiene huella configurada
-    val correoHuella by authVm.correoHuella.collectAsState()
-    val disponibilidadHuella = remember { estadoHuella(contexto) }
-    val huellaActiva = usuario != null && correoHuella == usuario?.correo
+    // true mientras se muestra el diálogo que confirma quitar la foto
+    var confirmarQuitarFoto by remember { mutableStateOf(false) }
 
     // 1) Lanzador de la cámara: devuelve la foto como Bitmap
     val camaraLauncher = rememberLauncherForActivityResult(
@@ -97,12 +95,15 @@ fun PerfilScreen(
     }
 
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Mi perfil", alVolver = onVolver) }
+        topBar = { BarraSuperior(titulo = "Mi perfil") },
+        bottomBar = { BarraInferior(actual = Pestana.PERFIL, alElegir = alCambiarPestana) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // En pantallas pequeñas el contenido puede no caber: se permite desplazar
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
@@ -148,50 +149,27 @@ fun PerfilScreen(
                 Text("Tomar foto")
             }
 
+            // Solo aparece si hay una foto que quitar
+            if (ruta != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { confirmarQuitarFoto = true }) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Quitar foto")
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onEditar) {
                 Text("Editar mis datos")
             }
 
-            Spacer(Modifier.height(16.dp))
-            if (disponibilidadHuella == EstadoHuella.DISPONIBLE) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Fingerprint, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Entrar con huella", modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = huellaActiva,
-                        onCheckedChange = { quiereActivar ->
-                            if (quiereActivar) {
-                                // Para activarla, primero hay que demostrar que la huella es tuya
-                                val activity = contexto.buscarActivity()
-                                if (activity != null) {
-                                    pedirHuella(
-                                        activity = activity,
-                                        titulo = "Activar huella",
-                                        subtitulo = "Confirma tu huella para activarla",
-                                        alExito = {
-                                            authVm.activarHuella()
-                                            mensaje = "Huella activada"
-                                        },
-                                        alError = { mensaje = it }
-                                    )
-                                }
-                            } else {
-                                authVm.desactivarHuella()
-                                mensaje = "Huella desactivada"
-                            }
-                        }
-                    )
-                }
-            } else {
-                Text(
-                    "Para usar huella, configura una en los ajustes del teléfono",
-                    style = MaterialTheme.typography.bodySmall
-                )
+            // El tema, la huella y la cuenta están ahora en la configuración, separados por secciones
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onConfiguracion) {
+                Icon(Icons.Default.Settings, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Configuración")
             }
 
             if (mensaje != null) {
@@ -199,5 +177,26 @@ fun PerfilScreen(
                 Text(mensaje!!, color = MaterialTheme.colorScheme.primary)
             }
         }
+    }
+
+    // Se confirma antes de quitar la foto, igual que al cancelar una solicitud
+    if (confirmarQuitarFoto) {
+        AlertDialog(
+            onDismissRequest = { confirmarQuitarFoto = false },
+            title = { Text("Quitar foto de perfil") },
+            text = { Text("Tu perfil quedará sin foto. Puedes tomar otra cuando quieras.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    // Se borra también el archivo guardado en el teléfono
+                    usuario?.fotoPath?.let { File(it).delete() }
+                    authVm.quitarFoto()
+                    mensaje = "Foto eliminada"
+                    confirmarQuitarFoto = false
+                }) { Text("Quitar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarQuitarFoto = false }) { Text("Volver") }
+            }
+        )
     }
 }

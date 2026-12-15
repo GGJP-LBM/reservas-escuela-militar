@@ -27,7 +27,7 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Gestión de recintos** para el administrador: crear, editar y eliminar recintos en el microservicio (POST, PUT y DELETE).
 - **Editar una reserva pendiente** (PUT) y **agenda de solo lectura** para el encargado de rama.
 - Límite de personas por rol, validado en la app y en el microservicio.
-- Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución).
+- Foto de perfil con la **cámara** (recurso nativo, con permiso en tiempo de ejecución); se puede quitar desde el perfil, con confirmación.
 - Agregar reserva aprobada al **calendario** del dispositivo (recurso nativo).
 - **Backend propio** (Spring Boot) que guarda y administra cuentas, recintos y reservas, consumido desde la app con Retrofit.
 - Persistencia local con **Room (SQLite)** para la copia del perfil y la foto, con migración entre versiones (sin borrar datos); el token de sesión se guarda cifrado con el Android Keystore.
@@ -35,6 +35,16 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Identidad visual propia:** logo e ícono de la app (escudo con calendario, diseñados por el equipo como vectores en `res/drawable`), ilustración de cancha en el detalle del recinto e imagen por tipo de deporte en cada tarjeta.
 - Fecha elegida con **calendario (DatePicker)**, sin días pasados.
 - Estados de carga y error con botón **Reintentar** en todas las pantallas que dependen del microservicio.
+- **Tema claro, oscuro o automático**, elegible en Configuración > Apariencia y guardado en el teléfono.
+- **Tamaño del texto** (Normal, Grande, Muy grande) y opción de **reducir animaciones**, también en Apariencia.
+- **Accesibilidad:** estados de reserva con ícono y texto (no solo color), colores del tema con buen contraste en claro y en oscuro, títulos anunciados como encabezado y acciones con nombre para el lector de pantalla (TalkBack).
+- **Confirmación antes de cancelar** una solicitud, para evitar toques accidentales.
+- **Barra de navegación inferior** (Material 3) con Recintos, Mis reservas y Perfil.
+- **Configuración por secciones** (Apariencia, Seguridad y Cuenta), accesible desde Mi perfil.
+- **Panel de inicio** con la próxima reserva aprobada y la cantidad de pendientes y aprobadas.
+- **Recintos favoritos**, guardados en el teléfono por usuario, con filtro propio.
+- **Filtros por estado** en Mis reservas, con la cantidad de cada uno.
+- **Buscador y filtro por deporte** en la lista de recintos (la búsqueda ignora mayúsculas y tildes).
 
 ## Arquitectura
 Patrón **MVVM**:
@@ -87,7 +97,7 @@ La app necesita el backend encendido también para registrarse e iniciar sesión
 Son cuentas de demostración que crea el backend al arrancar con la base vacía (`DatosIniciales`). La palabra secreta de los usuarios de prueba es `escuela`. Al registrarse se puede elegir Alumno, Encargado de rama o Externo; el administrador no se puede elegir.
 
 ### Almacenamiento local y externo
-- **Local (Room):** copia del perfil de quien inició sesión en el teléfono (nombre, correo y rol) y ruta de la foto de perfil, que solo existe en ese dispositivo. **Local (SharedPreferences):** token de sesión cifrado y correo de la cuenta con huella activada.
+- **Local (Room):** copia del perfil de quien inició sesión en el teléfono (nombre, correo y rol) y ruta de la foto de perfil, que solo existe en ese dispositivo. **Local (SharedPreferences):** token de sesión cifrado, correo de la cuenta con huella activada y tema elegido.
 - **Externo (backend con H2):** cuentas y credenciales (hash), recintos y reservas, porque los comparten todos los usuarios y porque el servidor debe poder comprobar quién hace cada operación.
 
 La base Room está en la versión 3. La migración 2 → 3 elimina las columnas de clave y palabra secreta y conserva nombre, correo, rol y foto. Las cuentas creadas con versiones anteriores de la app existían solo en el teléfono: deben registrarse de nuevo (con el mismo correo recuperan su foto).
@@ -106,7 +116,7 @@ La cobertura se mide sobre la lógica (`model`, `data`, `network`, `viewmodel`, 
 
 Backend (JUnit 5 y MockK): `cd backend` y `./gradlew test`. Informe: `backend/build/reports/jacoco/test/html/index.html`.
 
-> Cobertura medida con JaCoCo el 14/12/2026. App: 89,3 % de líneas (898 de 1006). Backend: 98,5 % de líneas (452 de 459).
+> Cobertura medida con JaCoCo el 14/12/2026. App: 90,3 % de líneas (1024 de 1134), con 229 pruebas. Backend: 98,5 % de líneas (452 de 459).
 
 ## APK firmado
 - **APK firmado:** `apk/app-release.apk`
