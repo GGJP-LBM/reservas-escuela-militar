@@ -4,11 +4,15 @@ package com.example.reservas
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.navigation.AppNavigation
 import com.example.reservas.ui.theme.ReservasTheme
 import com.example.reservas.viewmodel.AuthViewModel
+import com.example.reservas.viewmodel.TemaViewModel
 
 // FragmentActivity (en vez de ComponentActivity) porque BiometricPrompt la necesita para la huella.
 // Sigue funcionando igual con setContent, porque FragmentActivity hereda de ComponentActivity.
@@ -16,10 +20,15 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            ReservasTheme {
+            // Tema elegido en el perfil (claro, oscuro o automático). Vive mientras viva la Activity,
+            // así al cambiarlo se vuelve a dibujar toda la app al instante.
+            val temaVm: TemaViewModel = viewModel()
+            val modoTema by temaVm.modo.collectAsState()
+
+            ReservasTheme(darkTheme = modoTema.usaOscuro(isSystemInDarkTheme())) {
                 // Este ViewModel vive mientras viva la Activity, así la sesión se comparte entre pantallas
                 val authVm: AuthViewModel = viewModel()
-                AppNavigation(authVm)
+                AppNavigation(authVm, temaVm)
             }
         }
     }

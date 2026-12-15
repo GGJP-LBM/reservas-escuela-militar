@@ -11,17 +11,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +51,8 @@ fun MisReservasScreen(
     val contexto = LocalContext.current
     val usuarioId = usuario?.id ?: -1
     val snackbarHostState = remember { SnackbarHostState() }
+    // Solicitud que el usuario quiere cancelar (se pide confirmación antes de eliminarla)
+    var porCancelar by remember { mutableStateOf<Reserva?>(null) }
 
     val flujo = remember(usuarioId) { reservaVm.reservasDe(usuarioId) }
     val reservas by flujo.collectAsState(initial = emptyList<Reserva>())
@@ -94,7 +100,7 @@ fun MisReservasScreen(
                                 OutlinedButton(onClick = { onEditar(reserva.id, reserva.recintoId) }) {
                                     Text("Editar")
                                 }
-                                OutlinedButton(onClick = { reservaVm.eliminar(reserva.id) }) {
+                                OutlinedButton(onClick = { porCancelar = reserva }) {
                                     Text("Cancelar solicitud")
                                 }
                             }
@@ -103,5 +109,25 @@ fun MisReservasScreen(
                 }
             }
         }
+    }
+
+    // Confirmación antes de cancelar: evita perder una solicitud por un toque accidental
+    porCancelar?.let { reserva ->
+        AlertDialog(
+            onDismissRequest = { porCancelar = null },
+            title = { Text("Cancelar solicitud") },
+            text = {
+                Text("¿Seguro que quieres cancelar tu solicitud de ${reserva.recintoNombre} para el ${reserva.fecha}, ${reserva.bloque}?")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    reservaVm.eliminar(reserva.id)
+                    porCancelar = null
+                }) { Text("Sí, cancelar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { porCancelar = null }) { Text("No") }
+            }
+        )
     }
 }

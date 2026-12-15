@@ -78,8 +78,9 @@ class AuthRepository(
             actualizado
         }
 
-    // La foto de perfil solo existe en este teléfono: se guarda su ruta en Room
-    suspend fun actualizarFoto(usuario: Usuario, ruta: String): Result<Usuario> {
+    // La foto de perfil solo existe en este teléfono: se guarda su ruta en Room.
+    // Con ruta = null el perfil queda sin foto.
+    suspend fun actualizarFoto(usuario: Usuario, ruta: String?): Result<Usuario> {
         val actualizado = usuario.copy(fotoPath = ruta)
         return try {
             local.actualizarUsuario(actualizado)

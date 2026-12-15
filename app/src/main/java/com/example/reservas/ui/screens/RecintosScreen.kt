@@ -175,7 +175,12 @@ private fun TarjetaRecinto(recinto: Recinto, alClick: () -> Unit) {
         visibleState = visible,
         enter = fadeIn() + expandVertically()
     ) {
-        Card(modifier = Modifier.fillMaxWidth().clickable { alClick() }) {
+        // onClickLabel: el lector de pantalla dice "Ver detalle de Estadio" en vez de solo "activar"
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Ver detalle de ${recinto.nombre}") { alClick() }
+        ) {
             Row(
                 modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically

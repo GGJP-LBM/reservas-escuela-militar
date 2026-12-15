@@ -29,9 +29,10 @@ import com.example.reservas.ui.screens.RecintosScreen
 import com.example.reservas.ui.screens.RecuperarClaveScreen
 import com.example.reservas.ui.screens.RegistroScreen
 import com.example.reservas.viewmodel.AuthViewModel
+import com.example.reservas.viewmodel.TemaViewModel
 
 @Composable
-fun AppNavigation(authVm: AuthViewModel) {
+fun AppNavigation(authVm: AuthViewModel, temaVm: TemaViewModel) {
     val nav = rememberNavController()
 
     NavHost(
@@ -152,6 +153,7 @@ fun AppNavigation(authVm: AuthViewModel) {
         composable("perfil") {
             PerfilScreen(
                 authVm = authVm,
+                temaVm = temaVm,
                 onEditar = { nav.navigate("editarPerfil") },
                 onVolver = { nav.popBackStack() }
             )

@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,14 +24,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.example.reservas.model.ModoTema
 import com.example.reservas.model.rolActual
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.util.EstadoHuella
@@ -51,18 +58,23 @@ import com.example.reservas.util.buscarActivity
 import com.example.reservas.util.estadoHuella
 import com.example.reservas.util.pedirHuella
 import com.example.reservas.viewmodel.AuthViewModel
+import com.example.reservas.viewmodel.TemaViewModel
 import java.io.File
 import java.io.FileOutputStream
 
 @Composable
 fun PerfilScreen(
     authVm: AuthViewModel,
+    temaVm: TemaViewModel,
     onEditar: () -> Unit,
     onVolver: () -> Unit
 ) {
     val contexto = LocalContext.current
     val usuario by authVm.usuarioActual.collectAsState()
     var mensaje by remember { mutableStateOf<String?>(null) }
+    // true mientras se muestra el diálogo que confirma quitar la foto
+    var confirmarQuitarFoto by remember { mutableStateOf(false) }
+    val modoTema by temaVm.modo.collectAsState()
 
     // Huella: el interruptor solo se muestra si el teléfono tiene huella configurada
     val correoHuella by authVm.correoHuella.collectAsState()
@@ -103,6 +115,8 @@ fun PerfilScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // Con el selector de tema el contenido puede no caber en pantallas pequeñas: se permite desplazar
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
@@ -148,9 +162,39 @@ fun PerfilScreen(
                 Text("Tomar foto")
             }
 
+            // Solo aparece si hay una foto que quitar
+            if (ruta != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { confirmarQuitarFoto = true }) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Quitar foto")
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onEditar) {
                 Text("Editar mis datos")
+            }
+
+            // Tema de la app: se guarda en el teléfono y se aplica al instante en todas las pantallas
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Tema",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ModoTema.entries.forEach { modo ->
+                    FilterChip(
+                        selected = modo == modoTema,
+                        onClick = { temaVm.elegir(modo) },
+                        label = { Text(modo.etiqueta) }
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -199,5 +243,26 @@ fun PerfilScreen(
                 Text(mensaje!!, color = MaterialTheme.colorScheme.primary)
             }
         }
+    }
+
+    // Se confirma antes de quitar la foto, igual que al cancelar una solicitud
+    if (confirmarQuitarFoto) {
+        AlertDialog(
+            onDismissRequest = { confirmarQuitarFoto = false },
+            title = { Text("Quitar foto de perfil") },
+            text = { Text("Tu perfil quedará sin foto. Puedes tomar otra cuando quieras.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    // Se borra también el archivo guardado en el teléfono
+                    usuario?.fotoPath?.let { File(it).delete() }
+                    authVm.quitarFoto()
+                    mensaje = "Foto eliminada"
+                    confirmarQuitarFoto = false
+                }) { Text("Quitar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarQuitarFoto = false }) { Text("Volver") }
+            }
+        )
     }
 }
