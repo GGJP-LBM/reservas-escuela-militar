@@ -38,6 +38,8 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Tema claro, oscuro o automático**, elegible en el perfil y guardado en el teléfono.
 - **Accesibilidad:** estados de reserva con ícono y texto (no solo color), colores del tema con buen contraste en claro y en oscuro, títulos anunciados como encabezado y acciones con nombre para el lector de pantalla (TalkBack).
 - **Confirmación antes de cancelar** una solicitud, para evitar toques accidentales.
+- **Barra de navegación inferior** (Material 3) con Recintos, Mis reservas y Perfil.
+- **Buscador y filtro por deporte** en la lista de recintos (la búsqueda ignora mayúsculas y tildes).
 
 ## Arquitectura
 Patrón **MVVM**:

@@ -13,19 +13,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
@@ -35,11 +41,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.reservas.model.FiltroRecintos
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.rolActual
 import com.example.reservas.navigation.Pestana
@@ -65,6 +75,14 @@ fun RecintosScreen(
     val estado by recintoVm.estado.collectAsState()
     val usuario by authVm.usuarioActual.collectAsState()
     val rol = usuario?.rolActual()
+
+    // Buscador y filtro por deporte. rememberSaveable: no se pierden al girar el teléfono
+    var busqueda by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf<String?>(null) }
+    val categorias = remember(recintos) { FiltroRecintos.categorias(recintos) }
+    val visibles = remember(recintos, categoria, busqueda) {
+        FiltroRecintos.aplicar(recintos, categoria, busqueda)
+    }
 
     // Al volver a esta pantalla se actualiza la lista (por si el administrador cambió algún recinto)
     LaunchedEffect(Unit) { recintoVm.refrescarEnSilencio() }
@@ -148,12 +166,60 @@ fun RecintosScreen(
                     }
                 }
 
-                RecintosUiState.Listo -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(recintos, key = { it.id }) { recinto ->
-                        TarjetaRecinto(recinto = recinto, alClick = { onDetalle(recinto.id) })
+                RecintosUiState.Listo -> {
+                    OutlinedTextField(
+                        value = busqueda,
+                        onValueChange = { busqueda = it },
+                        label = { Text("Buscar recinto") },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (busqueda.isNotEmpty()) {
+                                IconButton(onClick = { busqueda = "" }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Borrar búsqueda")
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp)
+                    )
+                    // Un chip por deporte; se desplazan hacia el lado si no caben
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        item(key = "todos") {
+                            FilterChip(
+                                selected = categoria == null,
+                                onClick = { categoria = null },
+                                label = { Text("Todos") }
+                            )
+                        }
+                        items(categorias, key = { it }) { nombre ->
+                            FilterChip(
+                                selected = categoria == nombre,
+                                onClick = { categoria = nombre },
+                                label = { Text(nombre) }
+                            )
+                        }
+                    }
+                    if (visibles.isEmpty()) {
+                        Text(
+                            text = "Ningún recinto coincide con la búsqueda",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(visibles, key = { it.id }) { recinto ->
+                                TarjetaRecinto(recinto = recinto, alClick = { onDetalle(recinto.id) })
+                            }
+                        }
                     }
                 }
             }
@@ -171,7 +237,7 @@ private fun TarjetaRecinto(recinto: Recinto, alClick: () -> Unit) {
         enter = fadeIn() + expandVertically()
     ) {
         // onClickLabel: el lector de pantalla dice "Ver detalle de Estadio" en vez de solo "activar"
-        Card(
+        ElevatedCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClickLabel = "Ver detalle de ${recinto.nombre}") { alClick() }
@@ -181,12 +247,25 @@ private fun TarjetaRecinto(recinto: Recinto, alClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Imagen según el deporte del recinto
-                ImagenRecinto(tipo = recinto.tipo)
-                Column(modifier = Modifier.padding(start = 16.dp)) {
+                ImagenRecinto(tipo = recinto.tipo, tamano = 56.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                ) {
                     Text(recinto.nombre, style = MaterialTheme.typography.titleMedium)
-                    Text(recinto.tipo, style = MaterialTheme.typography.bodyMedium)
-                    Text("Capacidad: ${recinto.capacidad} personas", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "${recinto.tipo} · ${recinto.capacidad} personas",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+                // La flecha indica que la tarjeta lleva al detalle (el lector de pantalla ya lo dice con onClickLabel)
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
