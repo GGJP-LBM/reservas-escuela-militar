@@ -52,6 +52,8 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.reservas.model.ModoTema
 import com.example.reservas.model.rolActual
+import com.example.reservas.navigation.Pestana
+import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.util.EstadoHuella
 import com.example.reservas.util.buscarActivity
@@ -67,7 +69,7 @@ fun PerfilScreen(
     authVm: AuthViewModel,
     temaVm: TemaViewModel,
     onEditar: () -> Unit,
-    onVolver: () -> Unit
+    alCambiarPestana: (Pestana) -> Unit
 ) {
     val contexto = LocalContext.current
     val usuario by authVm.usuarioActual.collectAsState()
@@ -109,7 +111,8 @@ fun PerfilScreen(
     }
 
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Mi perfil", alVolver = onVolver) }
+        topBar = { BarraSuperior(titulo = "Mi perfil") },
+        bottomBar = { BarraInferior(actual = Pestana.PERFIL, alElegir = alCambiarPestana) }
     ) { padding ->
         Column(
             modifier = Modifier

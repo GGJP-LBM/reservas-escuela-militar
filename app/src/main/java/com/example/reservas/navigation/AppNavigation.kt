@@ -35,6 +35,15 @@ import com.example.reservas.viewmodel.TemaViewModel
 fun AppNavigation(authVm: AuthViewModel, temaVm: TemaViewModel) {
     val nav = rememberNavController()
 
+    // Cambio de pestaña en la barra inferior. popUpTo("recintos") deja siempre Recintos como base,
+    // así no se acumulan pantallas repetidas y el botón Atrás vuelve a la lista de recintos.
+    val irAPestana: (Pestana) -> Unit = { pestana ->
+        nav.navigate(pestana.ruta) {
+            popUpTo(Pestana.RECINTOS.ruta)
+            launchSingleTop = true
+        }
+    }
+
     NavHost(
         navController = nav,
         startDestination = "login",
@@ -67,8 +76,7 @@ fun AppNavigation(authVm: AuthViewModel, temaVm: TemaViewModel) {
             RecintosScreen(
                 authVm = authVm,
                 onDetalle = { id -> nav.navigate("detalle/$id") },
-                onMisReservas = { nav.navigate("misReservas") },
-                onPerfil = { nav.navigate("perfil") },
+                alCambiarPestana = irAPestana,
                 onAdmin = { nav.navigate("admin") },
                 onGestionRecintos = { nav.navigate("gestionRecintos") },
                 onAgenda = { nav.navigate("agenda") },
@@ -125,7 +133,7 @@ fun AppNavigation(authVm: AuthViewModel, temaVm: TemaViewModel) {
             MisReservasScreen(
                 authVm = authVm,
                 onEditar = { reservaId, recintoId -> nav.navigate("editarReserva/$reservaId/$recintoId") },
-                onVolver = { nav.popBackStack() }
+                alCambiarPestana = irAPestana
             )
         }
 
@@ -155,7 +163,7 @@ fun AppNavigation(authVm: AuthViewModel, temaVm: TemaViewModel) {
                 authVm = authVm,
                 temaVm = temaVm,
                 onEditar = { nav.navigate("editarPerfil") },
-                onVolver = { nav.popBackStack() }
+                alCambiarPestana = irAPestana
             )
         }
 

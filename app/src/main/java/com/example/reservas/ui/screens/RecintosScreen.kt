@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Place
@@ -44,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.rolActual
+import com.example.reservas.navigation.Pestana
+import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.ui.components.ImagenRecinto
 import com.example.reservas.viewmodel.AuthViewModel
@@ -54,8 +54,7 @@ import com.example.reservas.viewmodel.RecintosUiState
 fun RecintosScreen(
     authVm: AuthViewModel,
     onDetalle: (Int) -> Unit,
-    onMisReservas: () -> Unit,
-    onPerfil: () -> Unit,
+    alCambiarPestana: (Pestana) -> Unit,
     onAdmin: () -> Unit,
     onGestionRecintos: () -> Unit,
     onAgenda: () -> Unit,
@@ -75,18 +74,14 @@ fun RecintosScreen(
             BarraSuperior(
                 titulo = "Recintos",
                 acciones = {
-                    IconButton(onClick = onPerfil) {
-                        Icon(Icons.Default.Person, contentDescription = "Perfil")
-                    }
-                    IconButton(onClick = onMisReservas) {
-                        Icon(Icons.Default.DateRange, contentDescription = "Mis reservas")
-                    }
                     IconButton(onClick = onSalir) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
                     }
                 }
             )
-        }
+        },
+        // Perfil y Mis reservas pasaron de la barra superior a la barra inferior
+        bottomBar = { BarraInferior(actual = Pestana.RECINTOS, alElegir = alCambiarPestana) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Text(

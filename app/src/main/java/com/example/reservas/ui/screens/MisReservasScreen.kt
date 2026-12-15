@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservas.model.Reserva
+import com.example.reservas.navigation.Pestana
+import com.example.reservas.ui.components.BarraInferior
 import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.ui.components.TarjetaReserva
 import com.example.reservas.util.agregarAlCalendario
@@ -42,7 +44,7 @@ import com.example.reservas.viewmodel.ReservaViewModel
 fun MisReservasScreen(
     authVm: AuthViewModel,
     onEditar: (reservaId: Int, recintoId: Int) -> Unit,
-    onVolver: () -> Unit,
+    alCambiarPestana: (Pestana) -> Unit,
     reservaVm: ReservaViewModel = viewModel()
 ) {
     val usuario by authVm.usuarioActual.collectAsState()
@@ -69,7 +71,8 @@ fun MisReservasScreen(
     }
 
     Scaffold(
-        topBar = { BarraSuperior(titulo = "Mis reservas", alVolver = onVolver) },
+        topBar = { BarraSuperior(titulo = "Mis reservas") },
+        bottomBar = { BarraInferior(actual = Pestana.MIS_RESERVAS, alElegir = alCambiarPestana) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         if (cargando && reservas.isEmpty()) {
