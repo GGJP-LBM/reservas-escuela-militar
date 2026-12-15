@@ -41,7 +41,9 @@ Esta app permite solicitar reservas, validar que el bloque esté libre y aprobar
 - **Confirmación antes de cancelar** una solicitud, para evitar toques accidentales.
 - **Barra de navegación inferior** (Material 3) con Recintos, Mis reservas y Perfil.
 - **Configuración por secciones** (Apariencia, Seguridad y Cuenta), accesible desde Mi perfil.
-- **Panel de inicio** con la próxima reserva aprobada y la cantidad de pendientes y aprobadas.
+- **Paleta y estilo:** verde oscuro con salvia en tema claro y oscuro, esquinas redondeadas, títulos con más peso y un color por deporte.
+- **Inicio de sesión rediseñado:** cabecera con degradado, formulario en tarjeta, íconos en los campos y botón para mostrar u ocultar la clave.
+- **Inicio con cabecera** (saludo, avatar con foto o iniciales, rol) y tarjeta de la próxima reserva aprobada con fecha destacada y cantidades por estado.
 - **Recintos favoritos**, guardados en el teléfono por usuario, con filtro propio.
 - **Filtros por estado** en Mis reservas, con la cantidad de cada uno.
 - **Buscador y filtro por deporte** en la lista de recintos (la búsqueda ignora mayúsculas y tildes).
@@ -116,7 +118,7 @@ La cobertura se mide sobre la lógica (`model`, `data`, `network`, `viewmodel`, 
 
 Backend (JUnit 5 y MockK): `cd backend` y `./gradlew test`. Informe: `backend/build/reports/jacoco/test/html/index.html`.
 
-> Cobertura medida con JaCoCo el 14/12/2026. App: 90,3 % de líneas (1024 de 1134), con 229 pruebas. Backend: 98,5 % de líneas (452 de 459).
+> Cobertura medida con JaCoCo el 14/12/2026. App: 90,4 % de líneas (1031 de 1141), con 235 pruebas. Backend: 98,5 % de líneas (452 de 459).
 
 ## APK firmado
 - **APK firmado:** `apk/app-release.apk`

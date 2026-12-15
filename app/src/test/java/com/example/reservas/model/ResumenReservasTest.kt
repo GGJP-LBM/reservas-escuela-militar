@@ -107,4 +107,15 @@ class ResumenReservasTest {
         assertNull(ResumenReservas.fechaDe("2026-12-15"))
         assertNull(ResumenReservas.fechaDe(""))
     }
+
+    @Test
+    fun `diaYMes entrega el dia y el mes abreviado en espanol`() {
+        assertEquals("17" to "DIC", ResumenReservas.diaYMes("17/12/2026"))
+        assertEquals("5" to "ENE", ResumenReservas.diaYMes("05/01/2027"))
+    }
+
+    @Test
+    fun `diaYMes de un texto invalido es nulo`() {
+        assertNull(ResumenReservas.diaYMes("mañana"))
+    }
 }

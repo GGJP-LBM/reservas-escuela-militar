@@ -6,7 +6,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -51,22 +55,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.reservas.model.FiltroRecintos
 import com.example.reservas.model.Recinto
 import com.example.reservas.model.Reserva
 import com.example.reservas.model.ResumenReservas
+import com.example.reservas.model.inicialesDe
 import com.example.reservas.model.rolActual
 import com.example.reservas.navigation.Pestana
 import com.example.reservas.ui.components.BarraInferior
-import com.example.reservas.ui.components.BarraSuperior
 import com.example.reservas.ui.components.ImagenRecinto
+import com.example.reservas.ui.theme.DegradadoCabecera
+import com.example.reservas.ui.theme.Salvia
+import com.example.reservas.ui.theme.SobreCabecera
+import com.example.reservas.ui.theme.SobreSalvia
 import com.example.reservas.viewmodel.AuthViewModel
 import com.example.reservas.viewmodel.FavoritosViewModel
 import com.example.reservas.viewmodel.ReservaViewModel
 import com.example.reservas.viewmodel.RecintoViewModel
 import com.example.reservas.viewmodel.RecintosUiState
+import java.io.File
 
 @Composable
 fun RecintosScreen(
@@ -116,38 +131,27 @@ fun RecintosScreen(
     }
 
     Scaffold(
-        topBar = {
-            BarraSuperior(
-                titulo = "Recintos",
-                acciones = {
-                    IconButton(onClick = onSalir) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
-                    }
-                }
-            )
-        },
-        // Perfil y Mis reservas pasaron de la barra superior a la barra inferior
+        // La cabecera propia reemplaza a la barra superior. Perfil y Mis reservas están en la barra inferior
         bottomBar = { BarraInferior(actual = Pestana.RECINTOS, alElegir = alCambiarPestana) }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Text(
-                text = "Hola, ${usuario?.nombre ?: ""}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
+            CabeceraInicio(
+                nombre = usuario?.nombre ?: "",
+                fotoPath = usuario?.fotoPath,
+                textoRol = rol?.let { it.etiqueta + (it.maxPersonas?.let { max -> " · hasta $max personas por reserva" } ?: "") },
+                resumen = resumen,
+                margenSuperior = padding.calculateTopPadding(),
+                alVerReservas = { alCambiarPestana(Pestana.MIS_RESERVAS) },
+                onSalir = onSalir
             )
-            // Rol del usuario y su límite, para que sepa qué puede hacer
-            if (rol != null) {
-                Text(
-                    text = rol.etiqueta + (rol.maxPersonas?.let { " · hasta $it personas por reserva" } ?: ""),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
-                )
-            }
             // Accesos que dependen del rol: cada rol ve solo lo que puede hacer
             if (rol != null && (rol.puedeResolverSolicitudes || rol.puedeVerAgenda || rol.puedeGestionarRecintos)) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (rol.puedeResolverSolicitudes) {
@@ -195,15 +199,12 @@ fun RecintosScreen(
                 }
 
                 RecintosUiState.Listo -> {
-                    PanelResumen(
-                        resumen = resumen,
-                        alClick = { alCambiarPestana(Pestana.MIS_RESERVAS) }
-                    )
                     OutlinedTextField(
                         value = busqueda,
                         onValueChange = { busqueda = it },
                         label = { Text("Buscar recinto") },
                         singleLine = true,
+                        shape = CircleShape,
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         trailingIcon = {
                             if (busqueda.isNotEmpty()) {
@@ -247,6 +248,11 @@ fun RecintosScreen(
                             )
                         }
                     }
+                    Text(
+                        text = "Recintos · ${visibles.size}",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                    )
                     if (visibles.isEmpty()) {
                         Text(
                             text = if (soloFavoritos && favoritos.isEmpty()) {
@@ -259,8 +265,8 @@ fun RecintosScreen(
                         )
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(visibles, key = { it.id }) { recinto ->
                                 TarjetaRecinto(
@@ -302,11 +308,11 @@ private fun TarjetaRecinto(
                 .clickable(onClickLabel = "Ver detalle de ${recinto.nombre}") { alClick() }
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Imagen según el deporte del recinto
-                ImagenRecinto(tipo = recinto.tipo, tamano = 56.dp)
+                // Cuadro redondeado con el color del deporte
+                ImagenRecinto(tipo = recinto.tipo, tamano = 60.dp, forma = MaterialTheme.shapes.medium)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -328,7 +334,7 @@ private fun TarjetaRecinto(
                         } else {
                             "Agregar ${recinto.nombre} a favoritos"
                         },
-                        tint = if (esFavorito) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (esFavorito) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 // La flecha indica que la tarjeta lleva al detalle (el lector de pantalla ya lo dice con onClickLabel)
@@ -342,45 +348,146 @@ private fun TarjetaRecinto(
     }
 }
 
-// Panel del inicio: muestra la próxima reserva aprobada y cuántas hay pendientes y aprobadas.
-// Al tocarlo lleva a "Mis reservas".
+// Cabecera del inicio: franja verde con degradado, saludo, rol y la tarjeta de la próxima reserva.
+// Usa los mismos colores en tema claro y oscuro, así la app se reconoce igual en los dos.
 @Composable
-private fun PanelResumen(resumen: ResumenReservas, alClick: () -> Unit) {
-    val proxima = resumen.proxima
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ),
+private fun CabeceraInicio(
+    nombre: String,
+    fotoPath: String?,
+    textoRol: String?,
+    resumen: ResumenReservas,
+    margenSuperior: Dp,
+    alVerReservas: () -> Unit,
+    onSalir: () -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = 12.dp, end = 16.dp)
-            .clickable(onClickLabel = "Ver mis reservas") { alClick() }
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(DegradadoCabecera)
+            // margenSuperior: deja libre la barra de estado del teléfono
+            .padding(start = 16.dp, top = margenSuperior + 16.dp, end = 16.dp, bottom = 16.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Event, contentDescription = null)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Avatar: la foto de perfil si existe; si no, las iniciales
+            if (fotoPath != null) {
+                AsyncImage(
+                    model = File(fotoPath),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                )
+            } else {
+                Box(
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(Salvia),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(inicialesDe(nombre), color = SobreSalvia, style = MaterialTheme.typography.titleMedium)
+                }
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp)
+                    .padding(horizontal = 12.dp)
             ) {
-                Text("Tu próxima reserva", style = MaterialTheme.typography.labelLarge)
-                if (proxima != null) {
-                    Text(proxima.recintoNombre, style = MaterialTheme.typography.titleMedium)
-                    Text("${proxima.fecha} · ${proxima.bloque}", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Text("No tienes reservas aprobadas próximas", style = MaterialTheme.typography.bodyMedium)
-                }
+                Text("Hola de nuevo", color = SobreCabecera, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    text = "Pendientes: ${resumen.pendientes} · Aprobadas: ${resumen.aprobadas}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp)
+                    text = nombre,
+                    color = SobreCabecera,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            IconButton(onClick = onSalir) {
+                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión", tint = SobreCabecera)
+            }
         }
+        // Rol del usuario y su límite, para que sepa qué puede hacer
+        if (textoRol != null) {
+            Text(
+                text = textoRol,
+                color = SobreCabecera,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(SobreCabecera.copy(alpha = 0.14f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+        TarjetaProximaReserva(resumen = resumen, alClick = alVerReservas)
+    }
+}
+
+// Tarjeta destacada: próxima reserva aprobada (con la fecha en un bloque) y cantidades por estado.
+// Al tocarla lleva a "Mis reservas".
+@Composable
+private fun TarjetaProximaReserva(resumen: ResumenReservas, alClick: () -> Unit) {
+    val proxima = resumen.proxima
+    val diaYMes = proxima?.let { ResumenReservas.diaYMes(it.fecha) }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Salvia, contentColor = SobreSalvia),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .clickable(onClickLabel = "Ver mis reservas") { alClick() }
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Bloque de fecha: día grande y mes abreviado
+                if (diaYMes != null) {
+                    Column(
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(SobreSalvia)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(diaYMes.first, color = Salvia, style = MaterialTheme.typography.titleLarge)
+                        Text(diaYMes.second, color = Salvia, style = MaterialTheme.typography.labelSmall)
+                    }
+                } else {
+                    Icon(Icons.Default.Event, contentDescription = null)
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text("Tu próxima reserva", style = MaterialTheme.typography.labelMedium)
+                    if (proxima != null) {
+                        Text(proxima.recintoNombre, style = MaterialTheme.typography.titleMedium)
+                        Text(proxima.bloque, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text("No tienes reservas aprobadas próximas", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+            Row(
+                modifier = Modifier.padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DatoResumen(resumen.pendientes, "Pendientes", Modifier.weight(1f))
+                DatoResumen(resumen.aprobadas, "Aprobadas", Modifier.weight(1f))
+                DatoResumen(resumen.rechazadas, "Rechazadas", Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+// Un número con su etiqueta. mergeDescendants: el lector de pantalla lo lee junto ("1 Aprobadas")
+@Composable
+private fun DatoResumen(cantidad: Int, etiqueta: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(SobreSalvia.copy(alpha = 0.10f))
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(cantidad.toString(), style = MaterialTheme.typography.titleLarge)
+        Text(etiqueta, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }

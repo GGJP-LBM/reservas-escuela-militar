@@ -47,6 +47,12 @@ data class ResumenReservas(
         fun filtrar(reservas: List<Reserva>, estado: EstadoReserva?): List<Reserva> =
             if (estado == null) reservas else reservas.filter { EstadoReserva.desde(it.estado) == estado }
 
+        private val MESES = listOf("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")
+
+        // "17/12/2026" -> ("17", "DIC"), para el bloque de fecha del inicio. null si la fecha no es válida
+        fun diaYMes(texto: String): Pair<String, String>? =
+            fechaDe(texto)?.let { fecha -> fecha.dayOfMonth.toString() to MESES[fecha.monthValue - 1] }
+
         // Convierte "dd/MM/yyyy" en fecha; devuelve null si el texto no es una fecha válida
         fun fechaDe(texto: String): LocalDate? =
             try {
