@@ -116,7 +116,7 @@ La cobertura se mide sobre la lógica (`model`, `data`, `network`, `viewmodel`, 
 
 Backend (JUnit 5 y MockK): `cd backend` y `./gradlew test`. Informe: `backend/build/reports/jacoco/test/html/index.html`.
 
-> Cobertura medida con JaCoCo el 14/12/2026. App: 89,3 % de líneas (898 de 1006). Backend: 98,5 % de líneas (452 de 459).
+> Cobertura medida con JaCoCo el 14/12/2026. App: 90,3 % de líneas (1024 de 1134), con 229 pruebas. Backend: 98,5 % de líneas (452 de 459).
 
 ## APK firmado
 - **APK firmado:** `apk/app-release.apk`
