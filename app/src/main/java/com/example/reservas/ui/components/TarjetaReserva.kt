@@ -48,12 +48,12 @@ fun TarjetaReserva(
     val fondoObjetivo = when (estado) {
         EstadoReserva.APROBADA -> esquema.primaryContainer
         EstadoReserva.RECHAZADA -> esquema.errorContainer
-        EstadoReserva.PENDIENTE -> esquema.secondaryContainer
+        EstadoReserva.PENDIENTE -> esquema.tertiaryContainer
     }
     val colorTexto = when (estado) {
         EstadoReserva.APROBADA -> esquema.onPrimaryContainer
         EstadoReserva.RECHAZADA -> esquema.onErrorContainer
-        EstadoReserva.PENDIENTE -> esquema.onSecondaryContainer
+        EstadoReserva.PENDIENTE -> esquema.onTertiaryContainer
     }
     val icono = when (estado) {
         EstadoReserva.APROBADA -> Icons.Default.CheckCircle
